@@ -1,0 +1,413 @@
+# Spec — AI-assisted mental health care
+
+Status: Approved by the user on 2026-12-26
+Date: 2026-12-26
+Other files: `design.md` (how we build it), `tasks.md` (the steps)
+
+This file says **what** the app must do and **why**.
+Part A holds the rules for every step. Part B holds the features.
+`design.md` and `tasks.md` must follow both parts.
+
+---
+
+# Part A — Project rules
+
+These rules apply to every step. If anything else disagrees, the rule wins.
+Change them only when the user agrees.
+
+## A1. Do not break the current app
+
+- These features work today and must keep working after every step:
+  - register and log in
+  - apply as a doctor, and admin approves or rejects
+  - patient books an appointment after the availability check
+  - doctor accepts or rejects an appointment
+  - notifications: see, mark as seen, delete seen
+  - admin lists users and doctors
+- Old JavaScript pages stay. We add to them. We do not rewrite them.
+- New database fields are optional, or have a default.
+  Old records must still load.
+
+## A2. Code decides. The LLM only drafts.
+
+- Scores (PHQ-9, GAD-7) are calculated in plain code. Never by the LLM.
+- Safety rules are plain code. The PHQ-9 question 9 rule can never be turned off.
+- The LLM writes drafts: a summary, a risk score and a plan.
+- A doctor approves every draft before the patient sees it.
+- The LLM never suggests medication.
+
+## A3. Protect health data (HIPAA-style)
+
+- PHI (personal health information, such as name, email, phone) is removed
+  before any call to an outside service.
+- We only send data to an LLM provider that has signed a BAA
+  (a HIPAA data agreement). The worker refuses to run otherwise.
+- Sensitive text is encrypted before it is saved
+  (chat messages, answers, summaries, plans, notes).
+- Every LLM call is written to an audit log, with the user's role.
+  The audit log never holds PHI or the prompt text.
+- Emails and server logs never contain PHI.
+  An email says "log in to see it", nothing more.
+- Every route checks the user's role. A user only sees their own data.
+
+## A4. An alert can never fail silently
+
+- An alert is saved in the database first. Then it is sent.
+- An alert stays open until a person acknowledges it.
+- If nobody acknowledges it in time, it is sent again, then the admin is told.
+- Every send and every acknowledgement is logged.
+
+## A5. The app is not an emergency service
+
+- When a patient is high risk, the patient sees a crisis line (988 in the US)
+  at once. We never wait for a doctor before showing it.
+
+## A6. Technology limits
+
+- Backend stays Express + MongoDB (Mongoose). JavaScript, ES modules.
+- Background work uses RabbitMQ and a separate worker process.
+- Real-time messages use Socket.IO.
+- New screens use React with TypeScript. Old pages stay JavaScript.
+- Not allowed: Docker, AWS (including ECS and Parameter Store),
+  Terraform, FastAPI, PostgreSQL.
+- Ignore Vercel limits. The server runs all the time.
+
+## A7. How we work
+
+- One step at a time. One step is one commit.
+- All work happens on the `main` branch. No new branches.
+- Say what the step will do. Do it. Report. Give the commit message. Stop.
+- The user commits by hand. Claude never runs `git add`, `git commit`,
+  `git push` or `git merge`.
+- If a step needs more work than planned, stop and say so.
+- Never report a check as passed unless it was actually run.
+
+## A8. Testing
+
+- Every piece of logic (scoring, safety rules, PHI removal, encryption,
+  alert timers) gets unit tests with the Node test runner (`node --test`).
+- Each step ends with a manual check of the features in rule A1.
+- Cypress browser tests come last.
+
+## A9. Writing
+
+- Docs, comments and commit messages use plain English.
+- One idea per sentence. Short sentences. Common words.
+
+---
+
+# Part B — Features
+
+## B1. Summary
+
+Sunshine Health is a doctor booking app today.
+We add mental health care with AI help, inside the doctor's normal work.
+
+- The patient fills in two short questionnaires when booking.
+- The server scores them. High risk starts an alert at once.
+- The patient and doctor chat during the appointment.
+- After the chat, the LLM runs once. It drafts a summary, a risk score and a plan.
+- The doctor checks and approves the draft.
+- The patient follows the plan between visits, with tasks and weekly check-ins.
+- The admin watches safety and tunes the risk threshold.
+
+## B2. Who uses the app
+
+| Role | What they do |
+| --- | --- |
+| Patient | Books, fills in assessments, chats, follows the plan |
+| Doctor | Accepts bookings, chats, approves plans, handles alerts |
+| Admin | Approves doctors, watches safety, sets the risk threshold, backup for alerts |
+
+There is no on-call doctor. The booked doctor gets alerts first.
+The admin is the backup.
+
+## B3. Words used in this spec
+
+- **PHQ-9**: 9 questions about depression. Each answer is 0 to 3. Total 0 to 27.
+- **GAD-7**: 7 questions about anxiety. Each answer is 0 to 3. Total 0 to 21.
+- **Question 9**: the PHQ-9 question about self-harm.
+- **PHI**: personal health information. Name, email, phone, address and so on.
+- **BAA**: a HIPAA data agreement signed by an outside provider.
+- **Session analysis**: the one LLM call after a chat.
+- **Acknowledge**: a person clicks a button to say "I have seen this alert".
+
+## B4. The journey (overview)
+
+1. Sign up and doctor approval. No change.
+2. Patient books and fills in PHQ-9 and GAD-7.
+3. Server scores them. High risk: crisis line for the patient, alert for the doctor.
+4. Doctor sees the scores and accepts or rejects the booking.
+5. Chat during the booked time.
+6. Chat ends. Appointment becomes `completed`. The LLM runs once.
+7. Doctor reviews the draft within 24 hours.
+8. Patient sees the approved plan.
+9. Patient works on the plan. Weekly check-ins.
+10. Doctor books the next visit or refers. The cycle repeats.
+
+The admin watches all of this (story 10).
+
+---
+
+## B5. User stories
+
+Priority: P1 must ship first. P2 next. P3 last.
+
+### Story 1 — Assessment at booking (P1)
+
+The patient answers PHQ-9 and GAD-7 when booking.
+So the doctor knows how the patient is before the visit.
+
+Acceptance:
+
+1. Given a patient with no assessment in the last 14 days,
+   when they book, then they must fill in PHQ-9 and GAD-7 first.
+2. Given a patient with an assessment from the last 14 days,
+   when they book, then it is reused and they skip the form.
+3. Given answers are sent, then the server scores them in code
+   and gives each total a label.
+4. Given any answer is outside 0 to 3, or a question is missing,
+   then the server rejects the assessment.
+5. Given a booking is made, then it is saved as `pending`
+   and the patient gets an answer at once. No LLM call happens.
+
+Score labels:
+
+| PHQ-9 total | Label | GAD-7 total | Label |
+| --- | --- | --- | --- |
+| 0–4 | Minimal | 0–4 | Minimal |
+| 5–9 | Mild | 5–9 | Mild |
+| 10–14 | Moderate | 10–14 | Moderate |
+| 15–19 | Moderately severe | 15–21 | Severe |
+| 20–27 | Severe | | |
+
+### Story 2 — Safety check at booking (P1)
+
+High risk must get help fast, even before the doctor sees it.
+
+Acceptance:
+
+1. Given question 9 is above 0, then the assessment is high risk.
+2. Given PHQ-9 is 20 or more, or GAD-7 is 15 or more,
+   then the assessment is high risk.
+3. Given high risk, then the patient sees the crisis line (988) at once.
+4. Given high risk, then a high-risk alert goes to the booked doctor (story 7).
+5. The question 9 rule cannot be changed by anyone, including the admin.
+
+### Story 3 — Doctor sees the assessment (P1)
+
+Acceptance:
+
+1. Given a doctor opens their appointments,
+   then each booking shows the PHQ-9 and GAD-7 totals, labels and a risk flag.
+2. Given the patient was seen before,
+   then the doctor also sees the current approved plan and the score trend.
+3. The doctor accepts or rejects the booking, as today.
+4. A doctor only sees their own patients' data.
+
+### Story 4 — Chat during the appointment (P1)
+
+Acceptance:
+
+1. Given an `approved` booking, then the chat opens only during the booked time.
+2. Given only one person has joined, then messages cannot be sent yet.
+   The screen says "waiting for the other person".
+3. Messages arrive live for both people.
+4. Messages are encrypted before they are saved.
+5. There is no word-based risk check during the chat.
+   The doctor reads the messages live.
+6. The chat ends when the doctor clicks "Finish", or when the time runs out.
+7. Given the chat ended, then the appointment becomes `completed`.
+8. Given the time ran out and no message was ever sent,
+   then the appointment becomes `missed` and no LLM call happens.
+
+### Story 5 — Session analysis by the LLM (P1)
+
+One LLM call per appointment. It runs in the background after the chat.
+
+Acceptance:
+
+1. Given an appointment becomes `completed`, then one analysis job is queued.
+2. Before the call, PHI is removed from everything sent.
+3. The call only goes to a provider with a signed BAA.
+4. The LLM gets: the scores and labels, the chat (with PHI removed),
+   the current approved plan if one exists, and the doctor's specialization.
+5. The LLM returns:
+   - a short summary,
+   - a risk score from 0 to 100, with short reasons,
+   - a plan: a new plan on the first visit, or changes to the current plan later.
+6. The plan has five parts: goals, patient tasks, doctor care steps,
+   next appointment (in days), warning signs.
+7. The plan never contains medication. If medication words are found,
+   the draft is flagged for the doctor.
+8. The server turns the risk score into a level:
+   low (below 40), medium (40 up to the threshold), high (threshold and above).
+   The admin sets the threshold. Default is 70.
+9. Every call is written to the audit log, with the user's role.
+10. Given the call fails, then it is retried 3 times.
+    Given it still fails, then the doctor is told and writes the summary
+    and plan by hand. Nothing else is blocked.
+
+### Story 6 — Doctor reviews the result (P1)
+
+Acceptance:
+
+1. The doctor sees the draft summary, risk level and plan side by side.
+2. The doctor can approve as is, or edit and then approve.
+3. The doctor marks the risk level as "right" or "wrong".
+4. The review is due 24 hours after the chat ends.
+   Given it is not done by then, the admin is alerted.
+5. Given the risk level is high, then the doctor's review counts as the
+   acknowledgement of that alert. No live pop-up is sent,
+   because the doctor was just in the chat.
+   The normal resend and admin timers still apply (story 7).
+6. Given the plan is approved, then it becomes the patient's current plan.
+   The old plan is kept as history.
+
+### Story 7 — High-risk alerts (P1)
+
+An alert starts from: the booking assessment, a session analysis,
+or a weekly check-in.
+
+Acceptance:
+
+1. The alert is saved in the database before it is sent.
+2. From a booking or a check-in: the doctor gets a live pop-up (Socket.IO),
+   an in-app notification and an email.
+3. From a session analysis: in-app notification and email only (story 6).
+4. The email holds no PHI. It says "you have a high-risk alert, please log in".
+5. The doctor clicks "Acknowledge". That click is the proof it was seen.
+6. No acknowledgement after 15 minutes: the alert is sent again.
+7. No acknowledgement after 30 minutes: the admin is alerted.
+   The admin must acknowledge it too.
+8. Every send and acknowledgement is logged.
+9. Timers survive a server restart.
+
+### Story 8 — Patient sees and follows the plan (P2)
+
+Acceptance:
+
+1. The patient only sees a plan after the doctor approves it.
+2. The patient gets a notification when a new plan is ready.
+3. The patient can tick off tasks.
+4. The patient gets one reminder a day while tasks are open.
+5. Once a week the patient does a check-in: mood from 1 to 5,
+   and the self-harm question (0 to 3).
+6. Given mood is 1, or the self-harm answer is above 0,
+   then a high-risk alert starts (story 7) and the patient sees the crisis line.
+7. Given the patient misses two check-ins in a row,
+   then the doctor is told the patient has stopped engaging.
+
+### Story 9 — Follow-up and referral (P2)
+
+Acceptance:
+
+1. The doctor can book the next visit from the review screen.
+   It is created as `approved`. The patient is told.
+2. The doctor can refer the patient to another doctor by specialization.
+   A `pending` booking is made with the new doctor. The patient confirms it.
+3. The new doctor sees the scores and the current plan.
+4. Before the next visit, the patient redoes PHQ-9 and GAD-7
+   if the last one is older than 14 days.
+
+### Story 10 — Admin safety dashboard (P2)
+
+Acceptance:
+
+1. The admin sees how often doctors marked the risk level right or wrong,
+   for each risk level.
+2. Only the admin can change the risk threshold. Each change is logged.
+3. The question 9 rule is shown as locked.
+4. The admin sees the audit log, overdue reviews and open alerts.
+5. The admin can acknowledge an escalated alert.
+
+### Story 11 — Doctor sees progress (P3)
+
+Acceptance:
+
+1. The doctor sees PHQ-9 and GAD-7 trends over time for each patient.
+2. The doctor sees check-in moods and how many tasks are done.
+
+### Story 12 — Speed and running in production (P3)
+
+Acceptance:
+
+1. The busiest endpoints are measured before and after caching and indexes.
+   The p95 time (95 of 100 requests are faster than this) is written down.
+2. The number of worker processes grows and shrinks with the queue length.
+3. A new release goes live with no downtime, and rolls back by itself
+   if the health check fails.
+
+### Story 13 — Browser tests (P3, last)
+
+Acceptance:
+
+1. Cypress covers: booking with assessment, high-risk alert,
+   chat and finish, doctor review, patient plan view.
+
+---
+
+## B6. Functional requirements
+
+- **FR-001** Score PHQ-9 and GAD-7 in server code only.
+- **FR-002** Reuse an assessment for 14 days after it was made.
+- **FR-003** Question 9 above 0 is always high risk. It cannot be configured.
+- **FR-004** PHQ-9 of 20 or more, or GAD-7 of 15 or more, is high risk at booking.
+- **FR-005** Show the crisis line to the patient whenever their input is high risk.
+- **FR-006** No LLM call at booking.
+- **FR-007** Chat opens only for `approved` bookings, only during the booked time,
+  only when both people are present.
+- **FR-008** The doctor or the time limit ends the chat.
+- **FR-009** New statuses: `completed` and `missed`.
+- **FR-010** One LLM call per completed appointment, in a background worker.
+- **FR-011** Remove PHI before any outside call.
+- **FR-012** Only call providers marked as BAA-signed.
+- **FR-013** Audit log for every LLM call, with the user's role. No PHI in it.
+- **FR-014** Encrypt sensitive text fields before saving.
+- **FR-015** Plans have five parts and never contain medication.
+- **FR-016** The patient sees only approved plans.
+- **FR-017** Review is due 24 hours after the chat ends. Late: alert the admin.
+- **FR-018** Alerts: save first, send, resend at 15 minutes, admin at 30 minutes.
+- **FR-019** Emails never contain PHI.
+- **FR-020** Every route checks the user's role and ownership of the data.
+- **FR-021** Daily task reminders, weekly check-in, disengagement notice.
+- **FR-022** Doctor can book a follow-up or refer by specialization.
+- **FR-023** Admin sets the risk threshold. Changes are logged.
+- **FR-024** All current features keep working (rule A1).
+
+## B7. Success measures
+
+- **SC-001** A booking with an assessment answers in under 1 second.
+- **SC-002** A high-risk alert reaches the doctor within 10 seconds.
+- **SC-003** No alert stays unacknowledged for over 30 minutes without the admin knowing.
+- **SC-004** The session analysis is ready within 5 minutes of the chat ending.
+- **SC-005** No PHI is found in any LLM request in the PHI test set.
+- **SC-006** All current features pass the manual check after every step.
+
+## B8. Out of scope
+
+- Video or voice calls.
+- Medication and prescriptions.
+- Payments.
+- Mobile apps.
+- An on-call doctor role.
+
+## B9. Decisions (confirmed)
+
+Claude proposed these defaults. The user accepted all of them on 2026-12-26.
+
+1. **Which bookings need an assessment.** Default: every booking,
+   because the app becomes a mental health app.
+   The other choice: only doctors in a mental health department.
+2. **Appointment length.** Default 60 minutes. This matches today's
+   availability check, which blocks one hour around each booking.
+3. **Who ends the chat.** Default: only the doctor clicks "Finish".
+   The patient can leave, but that does not end it.
+4. **`missed` status.** Used when the time runs out and nobody sent a message.
+5. **Alert timers.** Resend at 15 minutes, admin at 30 minutes.
+6. **Disengagement.** Two missed weekly check-ins in a row.
+7. **Severe scores.** PHQ-9 20+ or GAD-7 15+ is high risk at booking.
+8. **Weekly check-in.** Mood 1–5 plus the self-harm question.
+9. **Reminders.** One reminder a day while tasks are open.
+10. **Risk threshold.** Default 70 out of 100. Medium starts at 40.
+11. **Follow-up booking.** A follow-up the doctor books starts as `approved`.
