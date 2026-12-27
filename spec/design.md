@@ -2,6 +2,8 @@
 
 Status: Approved by the user on 2026-12-26
 Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase.
+Also 2026-12-27: no alert at booking, no live notifications; Socket.IO is for
+the chat only; timers run inside the server until T23 (spec B10).
 Other files: `spec.md` (what and why), `tasks.md` (the steps)
 
 This file says **how** we build what `spec.md` asks for.
@@ -45,14 +47,14 @@ Four Node processes. All share PostgreSQL (on Supabase) and RabbitMQ.
 ```
                  Browser (React)
                   |          |
-             HTTP |          | Socket.IO (live)
+             HTTP |          | Socket.IO (chat only)
                   v          v
         +-----------------------------+
         |  api  (Express + Socket.IO) |
         +-----------------------------+
-           |          |          ^
-           v          v          | live events
-     PostgreSQL    RabbitMQ -----+
+           |          |
+           v          v
+     PostgreSQL    RabbitMQ (cloud)
            ^          |
            |          v
         +-------------------+      +-------------------+
@@ -72,7 +74,7 @@ Four Node processes. All share PostgreSQL (on Supabase) and RabbitMQ.
 | --- | --- | --- |
 | `api` | HTTP routes, Socket.IO, chat | 1 per release color (see section 12) |
 | `worker` | Session analysis (LLM), sending email | 1 to 4, set by the scaler |
-| `scheduler` | Timers: alerts, chat time-outs, reviews, reminders, check-ins | Exactly 1 |
+| `scheduler` | Timers: alerts, chat time-outs, reviews, reminders, check-ins. Runs inside `api` (`lib/timers.js`) until T23 moves it to its own process. | Exactly 1 |
 | `scaler` | Watches queue length, changes the worker count | Exactly 1 |
 
 Why separate processes:
@@ -104,9 +106,8 @@ server/
     audit.js                 write audit log entries
     cache.js                 small in-memory cache with time limit
     queue.js                 RabbitMQ connect, publish, consume
-    realtime.js              send live events to users
-    notify.js                in-app notification + live event in one call
     alerts.js                create, send, acknowledge, escalate alerts
+    timers.js                every-minute timers (in the server until T23)
     mailer.js                send email through SMTP
   llm/
     client.js                provider call, BAA check
@@ -116,12 +117,11 @@ server/
   controllers/               new controllers per feature
   routes/careRoutes.js       new care routes
   routes/alertRoutes.js      new alert routes
-  socket/index.js            Socket.IO login check and chat events
+  socket/index.js            Socket.IO login check and chat events (chat only)
   worker/index.js            worker process entry
   worker/jobs/sessionAnalysis.js
   worker/jobs/sendEmail.js
-  scheduler/index.js         scheduler process entry
-  scheduler/tasks/*.js       one file per timer job
+  scheduler/index.js         own timer process, from T23 (before: lib/timers.js)
   scaler/index.js            scaler process entry
   scripts/backfillStartAt.js one-time fix for old bookings
   test/*.test.js             unit tests (node --test)
@@ -147,7 +147,7 @@ client/cypress/              browser tests (last step)
 | Where | Package | Why |
 | --- | --- | --- |
 | server | `prisma` (dev), `@prisma/client` | Talk to PostgreSQL. Replaces `mongoose` (T02). Any extra driver package is chosen in T02 from the current Prisma docs. |
-| server | `socket.io` | Live chat and alerts |
+| server | `socket.io` | Live chat (only the chat) |
 | server | `amqplib` | RabbitMQ client |
 | server | `openai` | LLM calls |
 | server | `zod` | Check the LLM's JSON answer |
@@ -155,7 +155,7 @@ client/cypress/              browser tests (last step)
 | server | `node-cron` | Scheduler timing |
 | server | `pm2` | Run and scale processes |
 | server (dev) | `autocannon` | Measure speed (p95) |
-| client | `socket.io-client` | Live chat and alerts |
+| client | `socket.io-client` | Live chat (only the chat) |
 | client (dev) | `cypress` | Browser tests, last step |
 
 RabbitMQ runs as a normal install on the machine (it needs Erlang first).
@@ -435,7 +435,7 @@ Index: `(status, nextActionAt)`.
 | id | uuid | |
 | alertId | uuid → Alert | |
 | toUserId | uuid → User | |
-| channels | text[] | `live`, `inapp`, `email` |
+| channels | text[] | `inapp`, `email` |
 | sentAt | timestamptz | |
 
 ### 5.10 AuditLog (new)
@@ -574,23 +574,23 @@ Patient                api                         PostgreSQL
   | (fills form if none)
   | POST /care/assessments {phq9[9], gad7[7]}        |
   |------------------->| score + risk in code ------>| save Assessment
-  |                    | if highRisk: alerts.create(source=booking)
   |<-- totals, labels, highRisk -- (show 988 if highRisk)
   | POST /auth/book-appointment {..., assessmentId}  |
   |------------------->| check assessment is theirs and valid
   |                    | build startAt/endAt, save Booking (pending)
-  |                    | notify doctor (in-app + live)
+  |                    | notify doctor (in-app)
   |<-- ok -------------|
 ```
 
 The booking still runs the old availability check first.
-The alert is linked to the doctor chosen on the booking page.
+There is no alert at booking (spec B10). High risk shows the patient the
+crisis line, and the doctor a red "High risk" tag in their list (T08).
 
 ### 8.2 Chat (`socket/index.js`)
 
 1. The client connects with the login token in `auth.token`.
    The server checks it. A bad token is refused.
-2. Each user joins a personal room `user:<id>` for alerts and notifications.
+2. The connection is used only for the chat. Notifications are not live.
 3. `chat:join { bookingId }` — the server checks:
    the user is the patient or the doctor of this booking,
    the status is `approved`, and now is between `startAt` and `endAt`.
@@ -631,9 +631,9 @@ even if both ways happen together.
 9. Turn the risk score into a level with the current threshold.
 10. Encrypt and save. Status `ready`.
 11. Write the audit log entry.
-12. Tell the doctor "a session summary is ready" (in-app + live).
-13. If the level is `high`: create an alert with `source: session`.
-    It uses in-app and email only. No live pop-up.
+12. Tell the doctor "A chat summary is ready to review" (in-app notification).
+13. If the level is `high`: create an alert with `source: session` (from T15).
+    It uses an in-app notification and an email.
 
 On failure: retry up to 3 times, 30 seconds apart.
 After the third failure: status `failed`, audit entry, and the doctor is told
@@ -682,7 +682,6 @@ and "on a later visit, change the current plan, do not start again".
 create(alert)
   1. save Alert (status open, stage doctor, nextActionAt = now + 15 min)
   2. send to doctor:
-       live pop-up  (only for source booking or checkin)
        in-app notification
        email job on the email.send queue
   3. record the send in alert.sends
@@ -690,11 +689,10 @@ create(alert)
 acknowledge(alertId, user)
   only the alert's doctor, or an admin
   set status acknowledged, who, when; audit entry
-  send alert:updated so other screens clear it
 
-scheduler, every minute: find open alerts with nextActionAt <= now
+timers (lib/timers.js), every minute: find open alerts with nextActionAt <= now
   stage doctor        -> resend to doctor; stage doctor-resent; nextActionAt = created + 30 min
-  stage doctor-resent -> send to every admin (live + in-app + email); stage admin;
+  stage doctor-resent -> send to every admin (in-app + email); stage admin;
                          nextActionAt = now + 15 min
   stage admin         -> resend to admins every 15 min until acknowledged
 ```
@@ -703,7 +701,7 @@ The scheduler updates each alert with a condition on the old `stage`.
 So one alert cannot be sent twice in the same minute.
 All timers are in PostgreSQL, so a restart loses nothing.
 
-### 8.7 Scheduler jobs (`scheduler/tasks/`)
+### 8.7 Timer jobs (`lib/timers.js`, later the `scheduler` process)
 
 | Job | Runs | What it does |
 | --- | --- | --- |
@@ -714,13 +712,11 @@ All timers are in PostgreSQL, so a restart loses nothing.
 | `checkInPrompts` | Monday, 09:00 | Ask patients with a current plan for their weekly check-in |
 | `disengagement` | Monday, 10:00 | Two missed weeks in a row → `disengaged` alert to the doctor |
 
-### 8.8 Live events from the worker and scheduler
+### 8.8 No live events (spec B10)
 
-The worker and scheduler cannot reach the browsers directly.
-They publish to a RabbitMQ fanout exchange `realtime`.
-Every `api` process reads it and emits to the right `user:<id>` room.
-
-`lib/realtime.js` hides this. The same call works from any process.
+Notifications and alerts are saved in the database and show when a page
+loads, as notifications always have. Emails go through the `email.send`
+queue. So the worker and timers never need to reach a browser directly.
 
 ### 8.9 Queues (`lib/queue.js`)
 
@@ -728,7 +724,6 @@ Every `api` process reads it and emits to the right `user:<id>` room.
 | --- | --- | --- |
 | `analysis.session` | Session analysis jobs | 3 tries, 30 s apart, then failed |
 | `email.send` | Emails | 5 tries, 60 s apart, then logged as failed |
-| `realtime` (fanout) | Live events to the api | None. Lost events are fine, because in-app notifications are saved too |
 
 Retries use a "wait" queue with a time limit that sends the job back
 when the time is up (RabbitMQ dead-letter queues). All queues are durable,
@@ -800,9 +795,6 @@ Old routes keep their paths and answers.
 | server → client | `chat:presence` | `{ patient: bool, doctor: bool }` |
 | server → client | `chat:message` | `{ senderRole, text, sentAt }` |
 | server → client | `chat:ended` | `{ status }` |
-| server → client | `notification:new` | Same shape as today's notifications |
-| server → client | `alert:new` | `{ alertId, type, source }` (no PHI) |
-| server → client | `alert:updated` | `{ alertId, status }` |
 
 ---
 
@@ -818,7 +810,7 @@ New pages go in `client/src/Pages/`. Shared parts go in
 | `AssessmentForm` | patient | Inside the old `BookingPage`, before "Book Now" |
 | `CrisisBanner` | patient | After a high-risk assessment or check-in |
 | `AssessmentBadge` | doctor | Inside the old `DoctorAppointments` table |
-| `AlertPopup` + `AlertList` | doctor, admin | In `Layout`, on every page |
+| `AlertList` | doctor, admin | New route `/alerts`, with a menu item |
 | `ChatRoom` | patient, doctor | New route `/chat/:bookingId`, linked from both appointment lists |
 | `ReviewPage` | doctor | New route `/doctor/reviews/:analysisId` |
 | `ReviewList` | doctor | New route `/doctor/reviews` |
@@ -828,8 +820,9 @@ New pages go in `client/src/Pages/`. Shared parts go in
 | `SafetyDashboard` | admin | New route `/admin/safety` |
 
 New menu items go into the existing menus in `Layout.jsx`.
-Live connection: `client/src/lib/socket.js` opens one Socket.IO connection after login.
-New notifications are added to the Redux user state, so the bell count updates.
+Chat connection: `client/src/lib/socket.js` opens a Socket.IO connection
+only on the chat page. Notifications are not live: they show when a page
+loads, as before.
 
 Charts in `PatientProgress` use simple SVG lines. No chart library.
 
@@ -960,4 +953,4 @@ development Supabase project, never production.
 | Too many database connections | Processes use the Supabase pooler (`DATABASE_URL`). Each process keeps a small pool. |
 | Encryption key lost | Old data cannot be read. Keep a backup of the key outside the server. |
 | Time zone mistakes | Store UTC. Show local time in the browser. A full fix is out of scope. |
-| Two schedulers running | PM2 runs exactly one. Updates use conditions, so double runs do no harm. |
+| Two timer runs at once (e.g. blue and green servers) | Until T23 the timers run inside the server. Updates use conditions, so double runs do no harm. T23 moves them to one `scheduler` process. |

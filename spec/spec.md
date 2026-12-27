@@ -2,6 +2,7 @@
 
 Status: Approved by the user on 2026-12-26
 Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase.
+Also 2026-12-27: no alert at booking, and no live notifications (see B10).
 Other files: `design.md` (how we build it), `tasks.md` (the steps)
 
 This file says **what** the app must do and **why**.
@@ -73,7 +74,8 @@ Change them only when the user agrees.
   Supabase is only the database. We do not use its login, storage or
   real-time features. MongoDB is replaced (decided 2026-12-27).
 - Background work uses RabbitMQ and a separate worker process.
-- Real-time messages use Socket.IO.
+- The chat uses Socket.IO (live messages). Nothing else is live:
+  notifications show when a page loads, as before.
 - All code we write is JavaScript, like the old project. No TypeScript
   (decided 2026-12-27). New screens are React `.jsx` files in the same
   style as the old pages.
@@ -114,7 +116,8 @@ Sunshine Health is a doctor booking app today.
 We add mental health care with AI help, inside the doctor's normal work.
 
 - The patient fills in two short questionnaires when booking.
-- The server scores them. High risk starts an alert at once.
+- The server scores them. High risk shows the patient the crisis line at once,
+  and a red "High risk" tag in the doctor's list.
 - The patient and doctor chat during the appointment.
 - After the chat, the LLM runs once. It drafts a summary, a risk score and a plan.
 - The doctor checks and approves the draft.
@@ -146,7 +149,7 @@ The admin is the backup.
 
 1. Sign up and doctor approval. No change.
 2. Patient books and fills in PHQ-9 and GAD-7.
-3. Server scores them. High risk: crisis line for the patient, alert for the doctor.
+3. Server scores them. High risk: crisis line for the patient, red tag for the doctor.
 4. Doctor sees the scores and accepts or rejects the booking.
 5. Chat during the booked time.
 6. Chat ends. Appointment becomes `completed`. The LLM runs once.
@@ -201,7 +204,8 @@ Acceptance:
 2. Given PHQ-9 is 20 or more, or GAD-7 is 15 or more,
    then the assessment is high risk.
 3. Given high risk, then the patient sees the crisis line (988) at once.
-4. Given high risk, then a high-risk alert goes to the booked doctor (story 7).
+4. Given high risk, then the booked doctor sees a red "High risk" tag on that
+   booking in their list (story 3). No alert is sent at booking.
 5. The question 9 rule cannot be changed by anyone, including the admin.
 
 ### Story 3 — Doctor sees the assessment (P1)
@@ -257,6 +261,8 @@ Acceptance:
 10. Given the call fails, then it is retried 3 times.
     Given it still fails, then the doctor is told and writes the summary
     and plan by hand. Nothing else is blocked.
+11. Given the analysis is ready, then the doctor gets a notification:
+    "A chat summary is ready to review".
 
 ### Story 6 — Doctor reviews the result (P1)
 
@@ -268,23 +274,22 @@ Acceptance:
 4. The review is due 24 hours after the chat ends.
    Given it is not done by then, the admin is alerted.
 5. Given the risk level is high, then the doctor's review counts as the
-   acknowledgement of that alert. No live pop-up is sent,
-   because the doctor was just in the chat.
-   The normal resend and admin timers still apply (story 7).
+   acknowledgement of that alert (story 7).
+   The normal resend and admin timers still apply.
 6. Given the plan is approved, then it becomes the patient's current plan.
    The old plan is kept as history.
 
 ### Story 7 — High-risk alerts (P1)
 
-An alert starts from: the booking assessment, a session analysis,
-or a weekly check-in.
+An alert starts from: a high-risk session analysis, or a high-risk weekly
+check-in. There is no alert at booking (decision B10).
 
 Acceptance:
 
 1. The alert is saved in the database before it is sent.
-2. From a booking or a check-in: the doctor gets a live pop-up (Socket.IO),
-   an in-app notification and an email.
-3. From a session analysis: in-app notification and email only (story 6).
+2. The doctor gets an in-app notification and an email.
+   There is no live pop-up (decision B10).
+3. For a session analysis, the doctor's review also counts as acknowledging (story 6).
 4. The email holds no PHI. It says "you have a high-risk alert, please log in".
 5. The doctor clicks "Acknowledge". That click is the proof it was seen.
 6. No acknowledgement after 15 minutes: the alert is sent again.
@@ -352,8 +357,8 @@ Acceptance:
 
 Acceptance:
 
-1. Cypress covers: booking with assessment, high-risk alert,
-   chat and finish, doctor review, patient plan view.
+1. Cypress covers: booking with assessment, chat and finish, AI summary,
+   doctor review, patient plan view, high-risk alert.
 
 ---
 
@@ -388,7 +393,7 @@ Acceptance:
 ## B7. Success measures
 
 - **SC-001** A booking with an assessment answers in under 1 second.
-- **SC-002** A high-risk alert reaches the doctor within 10 seconds.
+- **SC-002** A high-risk alert's notification and email go out within 1 minute.
 - **SC-003** No alert stays unacknowledged for over 30 minutes without the admin knowing.
 - **SC-004** The session analysis is ready within 5 minutes of the chat ending.
 - **SC-005** No PHI is found in any LLM request in the PHI test set.
@@ -421,3 +426,20 @@ Claude proposed these defaults. The user accepted all of them on 2026-12-26.
 9. **Reminders.** One reminder a day while tasks are open.
 10. **Risk threshold.** Default 70 out of 100. Medium starts at 40.
 11. **Follow-up booking.** A follow-up the doctor books starts as `approved`.
+
+## B10. Decisions (2026-12-27)
+
+The user made these changes after T08:
+
+1. **No alert at booking.** A high-risk check-in shows the patient the
+   crisis line, and shows the doctor a red "High risk" tag in their list.
+   That is enough at booking.
+2. **No live notifications.** Notifications show when a page loads, as
+   before. The live connection (Socket.IO) is used only for the chat.
+   Alerts are sent as an in-app notification and an email.
+3. **After the chat:** the LLM runs, then the doctor gets a notification
+   "A chat summary is ready to review". After the doctor approves, the
+   patient gets "Your plan is ready".
+4. **Only the doctor ends the chat** (confirms B9 decision 3).
+5. **RabbitMQ is a cloud service** (for example CloudAMQP, on Google Cloud
+   or Azure). It is added in Phase 4, where the AI job needs it.

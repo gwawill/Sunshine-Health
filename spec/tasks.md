@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed).
+Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -202,8 +202,8 @@ Added 2026-12-27, after T06 and T07 showed slow requests.
   Supabase's US East region, far from the development PC. A request with
   7 queries takes over 2 s. The pool change did not change this (10 of 77
   requests over 1 s before and after). The fix is to run the server in the
-  same region as the database in production (see T26), and to cut queries
-  per request where it matters (T24).
+  same region as the database in production (see T24), and to cut queries
+  per request where it matters (T22).
 
 ### T08 — Doctor sees the assessment
 
@@ -246,98 +246,29 @@ Added 2026-12-27, from bugs the user found while testing.
 
 ---
 
-## Phase 3 — Live events and alerts (P1)
+## Phase 3 — Chat (P1)
 
-### T09 — Socket.IO and live notifications
+Plan changed on 2026-12-27 (user decision):
+- No alert when a patient books. The patient sees the crisis line, and the
+  doctor sees the red "High risk" tag in their list (T07, T08).
+- No live notifications. Notifications show when a page loads, as before.
+  The live connection (Socket.IO) is used only for the chat.
+- RabbitMQ moves to Phase 4, where the slow AI job needs it.
 
-- Needs: T01
+### T09 — Appointment chat
+
+- Needs: T07
 - Do:
-  - `socket/index.js`: login check on connect, personal room `user:<id>`.
-  - `lib/realtime.js` (in-process for now) and `lib/notify.js`.
-  - Existing controllers use `notify()`, so notifications also arrive live.
-  - `client/src/lib/socket.js`. The bell count updates without a page reload.
-- Check:
-  - A connection without a token is refused.
-  - Book in one browser. The doctor's bell updates in another browser.
-  - Regression check.
-- Spec: Story 7 (live part). Design 8.8, 9.5.
-
-### T10 — High-risk alert at booking
-
-- Needs: T08, T09
-- Do:
-  - `Alert` and `AlertSend` tables, and `lib/alerts.js` (create, acknowledge).
-  - A high-risk booking creates an alert for the booked doctor:
-    live pop-up and in-app notification. (Email comes in T12.)
-  - `GET /alerts` and `POST /alerts/:id/acknowledge`.
-  - `AlertPopup.jsx` and `AlertList.jsx` in `Layout`.
-- Check:
-  - High-risk booking: the alert is saved first, then the doctor sees the pop-up.
-  - Acknowledge clears it and writes an audit entry.
-  - A different doctor cannot acknowledge it (403).
-  - Regression check.
-- Spec: Story 2 (item 4), Story 7 (items 1, 2, 5, 8). FR-018.
-
-### T11 — RabbitMQ and the worker process
-
-- Needs: T01
-- Do:
-  - `lib/queue.js`: connect, publish, consume, retry with wait queues.
-  - `worker/index.js` with a test job.
-  - `lib/realtime.js` now also uses the `realtime` fanout exchange,
-    so the worker and scheduler can send live events.
-  - `/health` also reports RabbitMQ.
-  - Add `npm run worker`.
-  - Write down in `README.md` how to install RabbitMQ without Docker.
-- Check:
-  - A test job goes from the api to the worker and back as a live event.
-  - A job that always fails is retried, then ends up failed.
-  - Stop and start RabbitMQ: queued jobs are still there.
-  - Regression check.
-- Spec: rule A6. Design 8.8, 8.9.
-
-### T12 — Email for alerts
-
-- Needs: T10, T11
-- Do:
-  - `lib/mailer.js` and `worker/jobs/sendEmail.js`.
-  - Alerts also queue an email. Templates hold no PHI.
-- Check:
-  - A high-risk booking sends an email (use a test SMTP inbox).
-  - Read the email: no name, no score, no chat text.
-  - Regression check.
-- Spec: Story 7 (items 2, 4). FR-019.
-
-### T13 — Scheduler and alert timers
-
-- Needs: T12
-- Do:
-  - `scheduler/index.js` and `scheduler/tasks/alertTimers.js`.
-  - Resend at 15 minutes. Admin at 30 minutes. Admin resend every 15 minutes.
-  - Add `npm run scheduler`.
-  - Unit tests with a fake clock for each stage.
-- Check:
-  - `npm test` passes.
-  - With timers set to 1 and 2 minutes for testing:
-    resend happens, then the admin gets the alert.
-  - Restart the scheduler mid-way: the next stage still happens.
-  - Regression check.
-- Spec: Story 7 (items 6, 7, 9). FR-018. Design 8.6.
-
----
-
-## Phase 4 — Chat and session analysis (P1)
-
-### T14 — Appointment chat
-
-- Needs: T07, T09
-- Do:
+  - Socket.IO on the server (`socket/index.js`), used only for the chat.
+    Login check when connecting. A bad token is refused.
   - `ChatMessage` table (text encrypted).
   - Socket events `chat:join`, `chat:message`, `chat:presence`.
   - Rules: approved booking, inside the time window, both people present.
-  - `GET /care/chat/:bookingId/messages`.
-  - `ChatRoom.jsx` at `/chat/:bookingId`. Links from both appointment lists.
+  - `GET /care/chat/:bookingId/messages` (the patient or doctor of it only).
+  - `ChatRoom.jsx` at `/chat/:bookingId`, using `socket.io-client`.
+    Links from both appointment lists.
 - Check:
+  - A connection without a token is refused.
   - Outside the time window, join is refused.
   - With one person present, sending is refused.
   - With both present, messages arrive live and are encrypted in the database.
@@ -345,24 +276,47 @@ Added 2026-12-27, from bugs the user found while testing.
   - Regression check.
 - Spec: Story 4 (items 1–5). FR-007.
 
-### T15 — Ending the chat
+### T10 — Ending the chat
 
-- Needs: T13, T14
+- Needs: T09
 - Do:
   - `endChat()` in one place.
-  - `chat:finish` (doctor only) and `scheduler/tasks/chatTimeouts.js`.
-  - Status `completed` or `missed`. Both lists show the new statuses.
-  - Create `SessionAnalysis` (`queued`) and publish the job.
-    The worker job is only a stub in this task.
+  - `chat:finish` (doctor only). The patient can leave, but cannot end it.
+  - A small timer inside the server (`lib/timers.js`, every minute) ends
+    chats whose time has run out. Later timers are added to it.
+  - Status `completed` (messages were sent) or `missed` (no messages).
+    Both lists show the new statuses.
 - Check:
-  - Finish: status `completed`, one analysis created, one job queued.
-  - Time runs out with no messages: status `missed`, no job.
-  - Finish and time-out at once: still only one analysis.
+  - Finish: status `completed`.
+  - A patient cannot finish (refused).
+  - Time runs out with messages: `completed`. Without: `missed`.
+  - Finish and time-out at once: ended only once.
   - Old pages show `completed` and `missed` without errors.
   - Regression check.
 - Spec: Story 4 (items 6–8). FR-008, FR-009. Design 6, 8.3.
 
-### T16 — PHI removal
+---
+
+## Phase 4 — AI summary after the chat (P1)
+
+### T11 — RabbitMQ and the worker process
+
+- Needs: T01
+- Before: the user creates a cloud RabbitMQ (for example CloudAMQP, on
+  Google Cloud or Azure, not AWS) and puts its URL in `server/.env` as
+  `RABBITMQ_URL`.
+- Do:
+  - `lib/queue.js`: connect, publish, consume, retry with wait queues.
+  - `worker/index.js` with a test job. Add `npm run worker`.
+  - `/health` also reports RabbitMQ.
+- Check:
+  - A test job goes from the server to the worker.
+  - A job that always fails is retried, then ends up failed.
+  - Restart the worker: queued jobs are still there.
+  - Regression check.
+- Spec: rule A6. Design 8.9.
+
+### T12 — PHI removal
 
 - Needs: T01
 - Do:
@@ -372,69 +326,112 @@ Added 2026-12-27, from bugs the user found while testing.
 - Check: `npm test` passes. Regression check.
 - Spec: FR-011, SC-005. Design 7.4.
 
-### T17 — Session analysis in the worker
+### T13 — Session analysis in the worker
 
-- Needs: T04, T15, T16
+- Needs: T04, T10, T11, T12
 - Do:
+  - When a chat ends as `completed`, create a `SessionAnalysis` (`queued`)
+    and put one job on the queue.
   - `llm/client.js` (BAA check), `llm/prompt.js`, `llm/schema.js`.
-  - `worker/jobs/sessionAnalysis.js`, as in design 8.4.
+  - `worker/jobs/sessionAnalysis.js`, as in design 8.4. The LLM gets the
+    chat (PHI removed) and the PHQ-9 / GAD-7 scores and labels.
   - `Settings` table with the default threshold.
   - Medication word check. Risk level from the threshold.
   - Audit entry for every call. Retry, then the `failed` path.
-  - High risk creates an alert with `source: session` (no live pop-up).
+  - When ready: the doctor gets a notification "A chat summary is ready to
+    review". When failed: a notification to write it by hand.
   - Unit tests with a fake LLM: good answer, bad JSON, medication words,
     high risk, BAA flag off.
 - Check:
   - `npm test` passes.
-  - A real chat gives a `ready` analysis within 5 minutes.
+  - A real chat gives a `ready` analysis within 5 minutes, and the doctor
+    sees the notification.
   - Log the request body once in a test run: no PHI in it.
   - Audit entry has role, model and redaction count, and no text.
   - Regression check.
 - Spec: Story 5. FR-010–FR-013, FR-015. SC-004, SC-005.
 
-### T18 — Doctor review
+### T14 — Doctor review
 
-- Needs: T17
+- Needs: T13
 - Do:
   - `TreatmentPlan` and `PlanTask` tables.
   - `GET /care/analyses`, `GET /care/analyses/:id`, `POST /care/analyses/:id/review`.
   - `ReviewList.jsx` and `ReviewPage.jsx`. Medication warning.
     Empty form when the analysis failed.
-  - Approving acknowledges the session's high-risk alert.
-  - `scheduler/tasks/reviewDeadlines.js`: 24 hours late → admin alert.
+  - On approve: the patient gets a notification "Your plan is ready".
 - Check:
   - Approve as is, and approve with edits: a new plan version each time.
   - Risk mark is saved.
-  - The high-risk alert closes on approval.
-  - With the deadline set to 2 minutes for testing, the admin is alerted.
+  - The patient's notification arrives only after approval.
   - Regression check.
-- Spec: Story 6. FR-016, FR-017.
+- Spec: Story 6 (items 1–3, 6). FR-016.
 
 ---
 
-## Phase 5 — Between visits (P2)
+## Phase 5 — Alerts (P1)
 
-### T19 — Patient plan screen
+### T15 — Alerts and acknowledge
 
-- Needs: T18
+- Needs: T14
+- Do:
+  - `Alert` and `AlertSend` tables, and `lib/alerts.js` (create, acknowledge).
+  - A high-risk AI result creates an alert for the doctor:
+    in-app notification and email (no live pop-up).
+  - Email: `lib/mailer.js` and `worker/jobs/sendEmail.js`. No PHI in emails.
+    For testing, a test inbox (for example Mailtrap).
+  - The doctor's review of that chat counts as the acknowledgement.
+  - `GET /alerts` and `POST /alerts/:id/acknowledge`. `AlertList.jsx` page.
+- Check:
+  - High-risk result: the alert is saved first, then the notification
+    and the email are sent.
+  - Read the email: no name, no score, no chat text.
+  - Approving the review closes the alert, with an audit entry.
+  - A different doctor cannot acknowledge it (403).
+  - Regression check.
+- Spec: Story 6 (item 5), Story 7. FR-018, FR-019.
+
+### T16 — Alert timers and the review deadline
+
+- Needs: T15
+- Do:
+  - Add to `lib/timers.js`: resend at 15 minutes, admin at 30 minutes,
+    admin reminder every 15 minutes until someone acknowledges.
+  - Review not done 24 hours after the chat: the admin is told.
+  - Unit tests with a fake clock for each stage.
+- Check:
+  - `npm test` passes.
+  - With timers set to 1 and 2 minutes for testing:
+    resend happens, then the admin gets the alert.
+  - Restart the server mid-way: the next stage still happens.
+  - With the review deadline set to 2 minutes for testing, the admin is told.
+  - Regression check.
+- Spec: Story 6 (item 4), Story 7 (items 6, 7, 9). FR-017, FR-018. Design 8.6.
+
+---
+
+## Phase 6 — Between visits (P2)
+
+### T17 — Patient plan screen
+
+- Needs: T14
 - Do:
   - `GET /care/plan` and `POST /care/plan/tasks/:taskId/done`.
   - `MyPlan.jsx` at `/my-plan`, with a menu item.
-  - "Your plan is ready" notification on approval.
 - Check:
   - Before approval the patient sees no plan.
   - After approval they see all five parts and can tick tasks.
   - Regression check.
 - Spec: Story 8 (items 1–3). FR-016.
 
-### T20 — Reminders, weekly check-in and disengagement
+### T18 — Reminders, weekly check-in and disengagement
 
-- Needs: T13, T19
+- Needs: T16, T17
 - Do:
   - `CheckIn` table and `POST /care/checkins`.
   - `CheckInForm.jsx` inside `MyPlan`. Crisis banner on high risk.
-  - High-risk check-in creates an alert with a live pop-up.
-  - Scheduler tasks: `taskReminders`, `checkInPrompts`, `disengagement`.
+  - High-risk check-in creates an alert (notification and email).
+  - Timers: daily task reminders, weekly check-in prompt, disengagement.
 - Check:
   - Mood 1, or self-harm above 0: banner and doctor alert.
   - Only one check-in per week.
@@ -442,9 +439,9 @@ Added 2026-12-27, from bugs the user found while testing.
   - Regression check.
 - Spec: Story 8 (items 4–7). FR-021.
 
-### T21 — Follow-up and referral
+### T19 — Follow-up and referral
 
-- Needs: T18
+- Needs: T14
 - Do:
   - `POST /care/bookings/:id/follow-up` (starts `approved`).
   - `POST /care/bookings/:id/referral` (starts `pending`).
@@ -458,9 +455,9 @@ Added 2026-12-27, from bugs the user found while testing.
   - Regression check.
 - Spec: Story 9. FR-022.
 
-### T22 — Admin safety dashboard
+### T20 — Admin safety dashboard
 
-- Needs: T18, T20
+- Needs: T16, T18
 - Do:
   - The `/admin/safety/*` routes.
   - `SafetyDashboard.jsx` at `/admin/safety`: right/wrong counts,
@@ -474,11 +471,11 @@ Added 2026-12-27, from bugs the user found while testing.
 
 ---
 
-## Phase 6 — Progress, speed and production (P3)
+## Phase 7 — Progress, speed and production (P3)
 
-### T23 — Doctor progress view
+### T21 — Doctor progress view
 
-- Needs: T20
+- Needs: T18
 - Do:
   - `GET /care/patients/:patientId/progress`.
   - `PatientProgress.jsx`: score trend lines (SVG), moods, task completion.
@@ -486,21 +483,25 @@ Added 2026-12-27, from bugs the user found while testing.
 - Check: data matches the database. Other doctors get 403. Regression check.
 - Spec: Story 3 (item 2), Story 11.
 
-### T24 — Speed: indexes and cache
+### T22 — Speed: indexes and cache
 
-- Needs: T21
+- Needs: T19
 - Do:
   - Measure p95 with `autocannon` first. Save the numbers.
   - Add the indexes and `lib/cache.js`, as in design 11.
+  - Cut database calls per request where it matters (each call costs
+    about 0.32 s from far away, see T07a).
   - Measure again. Write both numbers in `README.md`.
 - Check: both measurements are real runs. Regression check.
 - Spec: Story 12 (item 1).
 
-### T25 — PM2 and worker scaling
+### T23 — PM2, the timer process and worker scaling
 
-- Needs: T17
+- Needs: T13
 - Do:
   - `ecosystem.config.cjs` with all processes.
+  - Move the timers out of the server into their own `scheduler` process,
+    so two servers (blue and green) never run them twice.
   - `scaler/index.js`, as in design 12.3. Unit test for the math.
 - Check:
   - Queue 30 fake jobs: worker count goes up. Empty queue: it goes down.
@@ -508,12 +509,13 @@ Added 2026-12-27, from bugs the user found while testing.
   - Regression check.
 - Spec: Story 12 (item 2).
 
-### T26 — Blue/green release with rollback
+### T24 — Blue/green release with rollback
 
-- Needs: T25
+- Needs: T23
 - Do:
-  - `deploy/nginx.conf` (with WebSocket headers) and `deploy/deploy.js`.
+  - `deploy/nginx.conf` (with WebSocket headers for the chat) and `deploy/deploy.js`.
   - Release steps written in `README.md`.
+  - The server runs in the same region as the Supabase project (design 12).
 - Check:
   - Release a good version: no failed requests while switching.
   - Release a version whose `/health` fails: it rolls back by itself.
@@ -523,22 +525,22 @@ Added 2026-12-27, from bugs the user found while testing.
 
 ---
 
-## Phase 7 — Browser tests and docs (last)
+## Phase 8 — Browser tests and docs (last)
 
-### T27 — Cypress tests
+### T25 — Cypress tests
 
-- Needs: T22
+- Needs: T20
 - Do:
   - Cypress in `client/`, with a seed script for test users.
-  - Tests: booking with assessment, high-risk alert and acknowledge,
-    chat and finish, doctor review, patient plan view, role checks.
-  - The LLM is a fake in this run.
+  - Tests: booking with assessment, chat and finish, AI summary (fake LLM),
+    doctor review, patient plan view, high-risk alert and acknowledge,
+    role checks.
 - Check: all tests pass in a headless run. Regression check.
 - Spec: Story 13, rule A8.
 
-### T28 — Docs
+### T26 — Docs
 
-- Needs: T27
+- Needs: T25
 - Do:
   - Update `README.md`: features, setup, all processes, `.env` keys.
   - Check that the `CLAUDE.md` business logic still matches `spec/spec.md`.
@@ -550,12 +552,13 @@ Added 2026-12-27, from bugs the user found while testing.
 
 ```
 T00 -> T01 -> T02 -> T03 -> T04 -> T05
-            -> T06 -> T07 -> T08
-            -> T09 -> T10 -> T11 -> T12 -> T13
-            -> T14 -> T15 -> T16 -> T17 -> T18
-            -> T19 -> T20 -> T21 -> T22
-            -> T23 -> T24 -> T25 -> T26
-            -> T27 -> T28
+            -> T06 -> T07 -> T07a -> T08 -> T08a     (done)
+            -> T09 -> T10                            Phase 3: chat
+            -> T11 -> T12 -> T13 -> T14              Phase 4: AI summary
+            -> T15 -> T16                            Phase 5: alerts
+            -> T17 -> T18 -> T19 -> T20              Phase 6: between visits
+            -> T21 -> T22 -> T23 -> T24              Phase 7: production
+            -> T25 -> T26                            Phase 8: tests and docs
 ```
 
 We do them one by one, in this order, even where two could run side by side.

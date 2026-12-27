@@ -96,8 +96,10 @@ safety. (HIPAA is the US law for protecting health data.)
 - **We never run or manage anything on AWS ourselves** (no ECS, no Parameter
   Store). Supabase hosts its databases on AWS. The user accepted this.
 - **Ignore Vercel limits.** The server can run all the time.
-- Background work uses **RabbitMQ** (a message queue) with a separate worker.
-- Real-time messages use **Socket.IO**.
+- Background work uses **RabbitMQ** (a message queue, a cloud service such as
+  CloudAMQP on Google Cloud or Azure) with a separate worker. Added in Phase 4.
+- **Socket.IO is for the chat only.** Notifications are not live: they show
+  when a page loads, as before (decided 2026-12-27).
 - **JavaScript only, like the old project. No TypeScript** (decided
   2026-12-27). New screens are React `.jsx` files in the old pages' style.
   Upgrades follow the old project's stack unless the user says otherwise.
@@ -118,7 +120,8 @@ If the two disagree, `spec/spec.md` wins.
 2. **Safety check at booking.** High risk means: PHQ-9 question 9
    (self-harm) above 0, or PHQ-9 of 20+, or GAD-7 of 15+.
    - The patient sees the crisis line (988) at once.
-   - The booked doctor gets a high-risk alert (rule 9).
+   - The booked doctor sees a red "High risk" tag on that booking in their
+     list. **No alert is sent at booking** (decided 2026-12-27).
    - The question 9 rule can never be turned off, not even by the admin.
 3. **The doctor sees the scores** next to the booking, then accepts or rejects it.
 4. **Chat opens only during the booked time**, for an `approved` booking,
@@ -136,17 +139,19 @@ If the two disagree, `spec/spec.md` wins.
    - The server turns the score into low / medium (40+) / high
      (threshold+, default 70).
    - If the call fails 3 times, the doctor writes the summary and plan by hand.
+   - When it is ready, the doctor gets a notification:
+     "A chat summary is ready to review".
 7. **The plan has five parts:** goals, patient tasks, doctor care steps,
    next appointment date, warning signs. The LLM never suggests medication.
 8. **The doctor reviews within 24 hours after the chat ends.**
    They approve or edit the summary and plan, and mark the risk level
    right or wrong. Late review: the admin is alerted.
-9. **High-risk alerts** come from the booking, the after-chat result,
-   or a weekly check-in.
-   - Saved in the database first, then sent: in-app and email (no PHI in email).
-   - From a booking or check-in, also a live Socket.IO pop-up.
-     From the after-chat result, no pop-up: the doctor's review counts as
-     the acknowledgement.
+9. **High-risk alerts** come from the after-chat result or a weekly check-in
+   (not from booking).
+   - Saved in the database first, then sent: in-app notification and email
+     (no PHI in email). No live pop-up.
+   - For the after-chat result, the doctor's review counts as the
+     acknowledgement.
    - The doctor must click "Acknowledge". No click in 15 minutes: sent again.
      No click in 30 minutes: the admin is alerted.
 10. **The patient sees a plan only after the doctor approves it.**
@@ -168,6 +173,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows, deployment.
-- `spec/tasks.md` — the steps, T00 to T28. Do them in order.
+- `spec/tasks.md` — the steps, T00 to T26. Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.
