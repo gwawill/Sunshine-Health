@@ -18,10 +18,11 @@
 
 import { encryptValue, decryptValue, isEncrypted } from "./crypto.js";
 
-// Which fields are encrypted, per model. Later tasks add to this list,
-// for example: Assessment: ["phq9Answers", "gad7Answers"].
+// Which fields are encrypted, per model. Later tasks add to this list.
 // The column must be text (String in schema.prisma).
-export const ENCRYPTED_FIELDS = {};
+export const ENCRYPTED_FIELDS = {
+  Assessment: ["phq9Answers", "gad7Answers"],
+};
 
 // Operations that save data, and where their data sits in "args".
 const WRITE_OPERATIONS = {

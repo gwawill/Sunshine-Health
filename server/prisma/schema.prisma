@@ -27,6 +27,7 @@ model User {
   doctor        Doctor?
   bookings      Booking[]
   notifications Notification[]
+  assessments   Assessment[]
 }
 
 // A doctor application and profile. One per user.
@@ -73,6 +74,30 @@ model Booking {
 
   @@index([doctorId, date, time])
   @@index([userId])
+}
+
+// A PHQ-9 + GAD-7 assessment, filled in when booking (design 5.4).
+// The answers are encrypted (lib/fieldCrypto.js). Totals stay plain,
+// so trends can be queried later.
+model Assessment {
+  id          String   @id @default(uuid()) @db.Uuid
+  patientId   String   @db.Uuid
+  patient     User     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  // Encrypted lists of numbers ("v1:..." text).
+  phq9Answers String
+  gad7Answers String
+  phq9Total   Int
+  gad7Total   Int
+  phq9Label   String
+  gad7Label   String
+  // PHQ-9 question 9 (self-harm), 0-3.
+  selfHarm    Int
+  highRisk    Boolean
+  // createdAt + 14 days. After that the patient fills it in again.
+  validUntil  DateTime @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  @@index([patientId, createdAt])
 }
 
 // A record of sensitive actions (design 5.10). Insert only:
