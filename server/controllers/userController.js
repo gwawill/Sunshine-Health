@@ -9,7 +9,7 @@ import {
   legacyBooking,
 } from "../lib/legacyShape.js";
 import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
-import { passwordProblem } from "../lib/password.js";
+import { passwordProblem, hashPassword } from "../lib/password.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -104,8 +104,7 @@ export const register = async (req, res, next) => {
     }
 
     //Hash Password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await hashPassword(password);
 
     //Register user. Only these three fields come from the form.
     const user = await prisma.user.create({

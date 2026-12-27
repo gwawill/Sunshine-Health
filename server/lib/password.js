@@ -9,6 +9,8 @@
 //   - at most 72 bytes: bcrypt (our hashing library) ignores anything longer,
 //     so a longer password would only look stronger than it is
 
+import bcrypt from "bcrypt";
+
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX_BYTES = 72;
 
@@ -31,3 +33,9 @@ export const passwordProblem = (password) => {
   }
   return null;
 };
+
+// Turns a password into a bcrypt hash. Used by register and the admin seed,
+// so every stored password is made the same way.
+const BCRYPT_ROUNDS = 10;
+export const hashPassword = async (password) =>
+  bcrypt.hash(password, await bcrypt.genSalt(BCRYPT_ROUNDS));

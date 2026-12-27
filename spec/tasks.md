@@ -235,8 +235,14 @@ Added 2026-12-27, from bugs the user found while testing.
   - `server/scripts/makeAdmin.js <email> [--remove]`: gives or takes the
     admin role. Writes an audit log entry. The person registers first,
     then refreshes the page after the script runs.
-- Check: server and client unit tests for the rule; API checks; the script
-  tested on the real database (grant, already admin, remove).
+  - First admin by seed, not by migration (a migration is committed to
+    git and runs in every environment, so it must never hold an account):
+    `npm run db:setup` applies the migrations, then `scripts/seed.js`
+    creates or promotes the admin from `ADMIN_EMAIL`, `ADMIN_NAME` and
+    `ADMIN_PASSWORD` in `server/.env`. Safe to run again. Audit logged.
+- Check: server and client unit tests for the rule and the seed plan; API
+  checks; both scripts tested on the real database (create, run again,
+  weak password, promote an existing user, grant, remove).
 
 ---
 

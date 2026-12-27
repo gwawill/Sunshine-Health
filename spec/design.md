@@ -877,6 +877,7 @@ All settings live in `server/.env`. It is never committed.
 
 ```
 PORT, DATABASE_URL, DATABASE_CA_CERT, JWT_SECRET, DEV_MODE, FRONTEND_URL
+ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD   (first admin, used by npm run db:setup)
 RABBITMQ_URL
 DATA_ENCRYPTION_KEY
 LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BAA_SIGNED
