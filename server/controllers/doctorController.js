@@ -15,6 +15,9 @@ const PROFILE_FIELDS = [
   "timings",
 ];
 
+// The only statuses a doctor can set by hand.
+const ALLOWED_STATUS_CHANGES = ["approved", "rejected"];
+
 // Picks the allowed fields that were sent, as database values.
 const readProfileUpdate = (body) => {
   const data = {};
@@ -168,6 +171,15 @@ export const getDoctorAppointments = async (req, res) => {
 export const updateAppointmentStatus = async (req, res) => {
   try {
     const { appointmentsId, status } = req.body;
+
+    //A doctor may only accept or reject. Later statuses are set by the app.
+    if (!ALLOWED_STATUS_CHANGES.includes(status)) {
+      return res.status(422).json({
+        success: false,
+        message: "Status must be approved or rejected.",
+      });
+    }
+
     const appointment = await prisma.booking.findUnique({
       where: { id: appointmentsId },
     });
@@ -175,6 +187,18 @@ export const updateAppointmentStatus = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Appointment not found",
+      });
+    }
+
+    //A doctor may only change their own appointments
+    const doctor = await prisma.doctor.findUnique({
+      where: { userId: req.userId },
+      select: { id: true },
+    });
+    if (!doctor || doctor.id !== appointment.doctorId) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only change your own appointments.",
       });
     }
 

@@ -29,11 +29,19 @@ router.post("/get-user-info", authMiddleware, getUserInfo);
 //Apply Doctor (Doctor is now a user so the routes added in user routes)
 router.post("/apply-doctor", authMiddleware, applyDoctor);
 
-//Mark all notifications as seen
-router.post("/mark-all-notifications-as-seen", markAllNotificationsAsSeen);
+//Mark all notifications as seen (only your own: the user comes from the token)
+router.post(
+  "/mark-all-notifications-as-seen",
+  authMiddleware,
+  markAllNotificationsAsSeen
+);
 
-//Delete all seen notifications
-router.post("/delete-all-seen-notifications", deleteAllSeenNotifications);
+//Delete all seen notifications (only your own: the user comes from the token)
+router.post(
+  "/delete-all-seen-notifications",
+  authMiddleware,
+  deleteAllSeenNotifications
+);
 
 //Get all approved doctors
 router.get("/getAllApprovedDoctors", getAllApprovedDoctors);

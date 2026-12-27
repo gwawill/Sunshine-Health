@@ -1,5 +1,6 @@
 import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import { requireRole } from "../middleware/requireRole.js";
 import {
   getDoctorInfo,
   updateDoctorProfile,
@@ -23,10 +24,11 @@ router.post("/getDoctorById", authMiddleware, getDoctorById);
 //Get Appointments of Doctor
 router.get("/doctor-appointments", authMiddleware, getDoctorAppointments);
 
-//Appointment status update
+//Appointment status update (doctors only, and only their own bookings)
 router.post(
   "/updateAppointmentStatus",
   authMiddleware,
+  requireRole("doctor"),
   updateAppointmentStatus
 );
 

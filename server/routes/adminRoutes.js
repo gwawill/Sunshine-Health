@@ -1,5 +1,6 @@
 import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import { requireRole } from "../middleware/requireRole.js";
 import {
   getAllUser,
   getAllDoctor,
@@ -9,14 +10,17 @@ import {
 //Router Obj
 const router = express.Router();
 
+//Every admin route needs a login AND the admin role
+router.use(authMiddleware, requireRole("admin"));
+
 //Get all user
-router.get("/getAllUser", authMiddleware, getAllUser);
+router.get("/getAllUser", getAllUser);
 
 //Get all Doctors
-router.get("/getAllDoctors", authMiddleware, getAllDoctor);
+router.get("/getAllDoctors", getAllDoctor);
 
 //Account Status Change
-router.post("/changeAccountStatus", authMiddleware, changeAccountStatus);
+router.post("/changeAccountStatus", changeAccountStatus);
 
 //Export
 export default router;

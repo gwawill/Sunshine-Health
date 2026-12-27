@@ -78,9 +78,16 @@ export const applyDoctorAccount = async (data) => {
 // ********** MARK ALL NOTIFICATIONS AS SEEN **************/
 export const markAllNotificationsAsSeen = async (userId) => {
   try {
-    const response = await axios.post("/auth/mark-all-notifications-as-seen", {
-      userId,
-    });
+    // The server now needs the login token. It reads the user from the token.
+    const response = await axios.post(
+      "/auth/mark-all-notifications-as-seen",
+      { userId },
+      {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      }
+    );
 
     if (response.status === 200) {
       const resData = await response.data;
@@ -96,9 +103,16 @@ export const markAllNotificationsAsSeen = async (userId) => {
 // ********** DELETE ALL SEEN NOTIFICATIONS **************/
 export const deleteAllSeenNotifications = async (userId) => {
   try {
-    const response = await axios.post("/auth/delete-all-seen-notifications", {
-      userId,
-    });
+    // The server now needs the login token. It reads the user from the token.
+    const response = await axios.post(
+      "/auth/delete-all-seen-notifications",
+      { userId },
+      {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+      }
+    );
 
     if (response.status === 200) {
       const resData = await response.data;

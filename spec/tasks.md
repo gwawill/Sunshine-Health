@@ -108,6 +108,8 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - The two notification routes need a login.
     Update `client/src/api/api.js` to send the token for them.
   - `updateAppointmentStatus`: doctor only, own bookings only.
+    A doctor can only set `approved` or `rejected`. Later statuses
+    (`completed`, `missed`) are set by the app, never by hand.
 - Check:
   - A patient token on `/admin/getAllUser` gets 403.
   - A doctor cannot change another doctor's booking (403).

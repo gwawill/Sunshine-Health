@@ -11,7 +11,11 @@ const authMiddleware = async (req, res, next) => {
           success: false,
         });
       } else {
+        // The user id always comes from the token, never from the client.
+        // Old controllers read req.body.userId. New code reads req.userId.
+        if (!req.body || typeof req.body !== "object") req.body = {};
         req.body.userId = decode.id;
+        req.userId = decode.id;
         next();
       }
     });
