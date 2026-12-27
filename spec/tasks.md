@@ -175,6 +175,36 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 1, 2 (banner part). FR-005, FR-006.
 
+### T07a — Database connection settings
+
+Added 2026-12-27, after T06 and T07 showed slow requests.
+
+- Needs: T07
+- Why: the first connection to Supabase takes about 3 seconds, and Prisma
+  gave up starting a transaction after 2 seconds. Connections had no time
+  limit, and a dropped connection was not logged.
+- Do (in `lib/db.js` and `lib/dbConfig.js`, values can be changed in `.env`):
+  - Use our own `pg` pool. Keep idle connections for 5 minutes, keep at
+    least 1 open, at most 5 per process (Supabase limits the total).
+  - Give up connecting after 10 seconds instead of waiting forever.
+  - Log a dropped connection. The server keeps running.
+  - Transactions may wait 10 seconds to start (was 2).
+  - `prisma.$disconnect()` also closes the pool, so scripts exit.
+- Check:
+  - Unit tests for the settings.
+  - A transaction right after start-up works.
+  - Killing the server's database connection from outside does not crash it,
+    and the next request still works.
+  - Scripts (backfill) exit by themselves.
+  - Regression check.
+- Found while checking: most slow requests are NOT caused by connections.
+  Each query takes about 0.32 s, because the development database is in
+  Supabase's US East region, far from the development PC. A request with
+  7 queries takes over 2 s. The pool change did not change this (10 of 77
+  requests over 1 s before and after). The fix is to run the server in the
+  same region as the database in production (see T26), and to cut queries
+  per request where it matters (T24).
+
 ### T08 — Doctor sees the assessment
 
 - Needs: T07

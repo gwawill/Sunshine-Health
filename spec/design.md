@@ -855,6 +855,14 @@ Charts in `PatientProgress` use simple SVG lines. No chart library.
 The database is Supabase (section 5.0). Everything else runs on our own
 server: the Node processes with PM2, RabbitMQ and nginx.
 
+**Put the server in the same region as the Supabase project.** Every query
+travels to the database and back. From far away that costs about 0.32 s per
+query (measured in T07a), so a request with 7 queries takes over 2 s.
+In the same region it costs a few milliseconds. The development project is
+in US East, so the production server should be in US East too (not on AWS:
+for example a VPS in a US East data centre), unless the production Supabase
+project is made in another region.
+
 ### 12.1 Processes with PM2
 
 `server/ecosystem.config.cjs` lists: `api-blue` (port 8081),
