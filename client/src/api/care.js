@@ -62,3 +62,17 @@ export const acknowledgeAlert = async (alertId) => {
   const response = await axios.post(`/alerts/${alertId}/acknowledge`, {}, authHeader());
   return response.data;
 };
+
+// ************* PATIENT: MY CURRENT PLAN **************/
+// data is the plan, or null if the doctor has not approved one yet.
+export const getMyPlan = async () => {
+  const response = await axios.get("/care/plan", authHeader());
+  return response.data;
+};
+
+// ************* PATIENT: TICK A TASK FOR TODAY **************/
+// date: the patient's today, "YYYY-MM-DD"
+export const tickTask = async (taskId, date, done) => {
+  const response = await axios.post(`/care/plan/tasks/${taskId}/done`, { date, done }, authHeader());
+  return response.data;
+};

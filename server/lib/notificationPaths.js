@@ -11,6 +11,8 @@ export const NOTIFICATION_PATHS = Object.freeze({
   ALERTS: "/alerts",
   // Patient: their appointment list (accepted / rejected).
   PATIENT_APPOINTMENTS: "/appointments",
+  // Patient: their current care plan (task T17).
+  PATIENT_PLAN: "/my-plan",
   // Admin: the doctor applications list.
   ADMIN_DOCTORS: "/admin/doctors",
   // Anyone: the notifications page.

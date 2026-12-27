@@ -152,7 +152,7 @@ export const approveReview = async ({ db, analysis, doctorId, doctorUserId, revi
         userId: analysis.patientId,
         type: "plan-ready",
         message: "Your care plan is ready.",
-        onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
+        onClickPath: NOTIFICATION_PATHS.PATIENT_PLAN,
       },
     });
     // The review counts as acknowledging this chat's open alerts.

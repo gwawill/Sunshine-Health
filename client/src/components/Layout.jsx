@@ -41,6 +41,11 @@ const Layout = ({ children }) => {
       icon: "ri-calendar-schedule-line",
     },
     {
+      name: "My Plan",
+      path: "/my-plan",
+      icon: "ri-heart-pulse-line",
+    },
+    {
       name: "Apply Doctor",
       path: "/apply-doctor",
       icon: "ri-hospital-line",

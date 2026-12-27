@@ -8,6 +8,7 @@ import {
 } from "../controllers/assessmentController.js";
 import { getChatMessages } from "../controllers/chatController.js";
 import { listAnalyses, getAnalysis, approveAnalysis } from "../controllers/reviewController.js";
+import { getMyPlan, tickTask } from "../controllers/patientPlanController.js";
 
 // New care routes (design 9.2). Every route needs a login.
 // Each user only ever reads or writes their own records.
@@ -34,5 +35,9 @@ router.get("/chat/:bookingId/messages", getChatMessages);
 router.get("/analyses", requireRole("doctor"), listAnalyses);
 router.get("/analyses/:id", requireRole("doctor"), getAnalysis);
 router.post("/analyses/:id/review", requireRole("doctor"), approveAnalysis);
+
+//Patient: my current plan, and tick a task for today
+router.get("/plan", getMyPlan);
+router.post("/plan/tasks/:taskId/done", tickTask);
 
 export default router;
