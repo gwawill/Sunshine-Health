@@ -376,13 +376,25 @@ export const bookingAppointment = async (req, res) => {
     }
 
     //Load the doctor and the patient from the database
-    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId } });
+    const doctor = UUID_PATTERN.test(String(doctorId))
+      ? await prisma.doctor.findUnique({ where: { id: doctorId } })
+      : null;
     if (!doctor) {
       return res.status(404).json({
         success: false,
         message: "Doctor not found.",
       });
     }
+
+    //A doctor may book other doctors, but never themselves.
+    //Otherwise they would review their own check-in and get their own alerts.
+    if (doctor.userId === req.userId) {
+      return res.status(422).json({
+        success: false,
+        message: "You cannot book an appointment with yourself.",
+      });
+    }
+
     const patient = await prisma.user.findUnique({
       where: { id: req.body.userId },
     });
