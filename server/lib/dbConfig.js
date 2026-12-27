@@ -49,6 +49,29 @@ export const poolConfig = (env = process.env, readFile = fs.readFileSync) => {
   };
 };
 
+// The address "prisma migrate" uses.
+// The app uses Supabase's transaction pooler (port 6543): it allows many
+// connections at once. But migrations need one steady connection for the
+// whole run, so they use the session pooler (port 5432, same host).
+//   - DIRECT_URL set          -> use it
+//   - DATABASE_URL on 6543    -> the same address on port 5432
+//   - anything else           -> DATABASE_URL as it is
+export const migrationUrl = (env = process.env) => {
+  if (env.DIRECT_URL) return env.DIRECT_URL;
+  const url = env.DATABASE_URL;
+  if (!url) return url;
+  try {
+    const parsed = new URL(url);
+    if (parsed.port === "6543" && parsed.hostname.includes("pooler.supabase.com")) {
+      parsed.port = "5432";
+      return parsed.toString();
+    }
+  } catch {
+    // Not a URL we can read: let Prisma report it.
+  }
+  return url;
+};
+
 // Default limits for Prisma transactions (Prisma's own default wait is 2 s,
 // shorter than one new Supabase connection).
 export const transactionOptions = (env = process.env) => ({

@@ -20,6 +20,9 @@ export const chatRole = (booking, userId) => {
 // Why the chat cannot open now, or null if it can.
 // booking: { status, startAt, endAt }
 export const chatClosedReason = (booking, now = new Date()) => {
+  if (booking.status === "completed" || booking.status === "missed") {
+    return "This chat has ended.";
+  }
   if (booking.status !== "approved") {
     return "The chat opens only for an accepted appointment.";
   }

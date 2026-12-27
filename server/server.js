@@ -5,6 +5,7 @@ import { checkEnv, SERVER_KEYS } from "./config/env.js";
 import { loadKey } from "./lib/crypto.js";
 import prisma from "./lib/db.js";
 import { initSocket } from "./socket/index.js";
+import { startTimers, timerIntervalMs } from "./lib/timers.js";
 
 //******** CHECK .ENV *******/
 // Stop at once if a required key is missing,
@@ -12,6 +13,7 @@ import { initSocket } from "./socket/index.js";
 try {
   checkEnv(SERVER_KEYS);
   loadKey();
+  timerIntervalMs();
 } catch (err) {
   console.error(err.message.bgRed.white);
   process.exit(1);
@@ -43,3 +45,8 @@ prisma
   .catch((err) =>
     console.error(`Database not reachable yet: ${err.message}`.bgRed.white)
   );
+
+//******** TIMERS *******/
+// Small jobs that run every minute, for example ending chats whose time
+// is over (lib/timers.js).
+startTimers();

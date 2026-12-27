@@ -174,10 +174,14 @@ A hosted RabbitMQ service also works. No Docker.
   - The tables are written in `server/prisma/schema.prisma`.
   - Table changes are Prisma migrations in `server/prisma/migrations/`.
     They are committed with the code.
-- One connection string in `.env`: `DATABASE_URL`, the Supabase
-  session pooler (port 5432). The running processes and `prisma migrate`
-  both use it. Prisma 7 has no separate `directUrl` any more, and the
-  session pooler works for migrations (checked in T02).
+- `DATABASE_URL` is the Supabase **transaction pooler** (port 6543).
+  The running processes use it. It allows many connections at once.
+  (Until T10 we used the session pooler, port 5432. It allows only 15
+  connections in total, and old connections from stopped processes filled
+  it up during testing.)
+- `prisma migrate` uses the **session pooler** (port 5432, same host),
+  because a migration needs one steady connection. `lib/dbConfig.js`
+  builds that address from `DATABASE_URL`, unless `DIRECT_URL` is set.
 - Prisma 7 notes (checked in T02):
   - The URL lives in `server/prisma.config.mjs`, not in the schema.
   - The client is generated into `server/generated/` as TypeScript files.
@@ -869,7 +873,7 @@ All settings live in `server/.env`. It is never committed.
 `server/.env.example` lists every key with a fake value.
 
 ```
-PORT, DATABASE_URL, DATABASE_CA_CERT, JWT_SECRET, DEV_MODE, FRONTEND_URL
+PORT, DATABASE_URL, DIRECT_URL (optional), DATABASE_CA_CERT, JWT_SECRET, DEV_MODE, FRONTEND_URL
 ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD   (first admin, used by npm run db:setup)
 RABBITMQ_URL
 DATA_ENCRYPTION_KEY
@@ -950,7 +954,7 @@ development Supabase project, never production.
 | Supabase's public API exposes our tables | Data API off. RLS on every table with no policies. Keys never used. |
 | Supabase BAA | Supabase signs a HIPAA BAA only on a paid plan with its HIPAA add-on. Needed before real patient data. Not needed for development. |
 | Supabase runs on AWS | Accepted by the user on 2026-12-27. We manage nothing on AWS ourselves. |
-| Too many database connections | Processes use the Supabase pooler (`DATABASE_URL`). Each process keeps a small pool. |
+| Too many database connections | The app uses the transaction pooler (port 6543), which allows many connections. Each process keeps a small pool (at most 5). Migrations use the session pooler (limit 15). |
 | Encryption key lost | Old data cannot be read. Keep a backup of the key outside the server. |
 | Time zone mistakes | Store UTC. Show local time in the browser. A full fix is out of scope. |
 | Two timer runs at once (e.g. blue and green servers) | Until T23 the timers run inside the server. Updates use conditions, so double runs do no harm. T23 moves them to one `scheduler` process. |

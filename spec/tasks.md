@@ -294,6 +294,10 @@ Plan changed on 2026-12-27 (user decision):
   - Old pages show `completed` and `missed` without errors.
   - Regression check.
 - Spec: Story 4 (items 6–8). FR-008, FR-009. Design 6, 8.3.
+- Found while checking: the session pooler (port 5432) allows only 15
+  connections, and it filled up during testing. The app now uses the
+  transaction pooler (port 6543); migrations still use port 5432
+  (design 5.0).
 
 ---
 

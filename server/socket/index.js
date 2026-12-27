@@ -5,13 +5,16 @@
 //   client -> server  chat:join     { bookingId }          reply { ok, role, presence, endsAt } or { ok:false, error }
 //   client -> server  chat:leave    { bookingId }
 //   client -> server  chat:message  { bookingId, text }    reply { ok, message } or { ok:false, error }
+//   client -> server  chat:finish   { bookingId }          doctor only; reply { ok, status } or { ok:false, error }
 //   server -> client  chat:presence { bookingId, patient, doctor }
 //   server -> client  chat:message  { id, bookingId, senderRole, text, sentAt }
+//   server -> client  chat:ended    { bookingId, status, endedBy }
 
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
 import prisma from "../lib/db.js";
 import { chatRole, chatClosedReason, cleanMessage } from "../lib/chatRules.js";
+import { endChat, setChatEndedListener } from "../lib/chatEnd.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,6 +69,15 @@ const replier = (ack) => (typeof ack === "function" ? ack : () => {});
 export const initSocket = (httpServer) => {
   const io = new Server(httpServer, {
     cors: { origin: process.env.FRONTEND_URL || true },
+  });
+
+  // When a chat ends (Finish button or timer): tell both people, then
+  // take everyone out of the chat room, so no more messages can be sent.
+  setChatEndedListener(({ bookingId, status, endedBy }) => {
+    const room = roomOf(bookingId);
+    io.to(room).emit("chat:ended", { bookingId, status, endedBy });
+    io.in(room).socketsLeave(room);
+    present.delete(bookingId);
   });
 
   // Login check on connect: the same token as the HTTP routes.
@@ -131,6 +143,10 @@ export const initSocket = (httpServer) => {
         if (!chat) {
           return reply({ ok: false, error: "Join the chat first." });
         }
+        // Not in the room any more: the chat was ended.
+        if (!socket.rooms.has(roomOf(bookingId))) {
+          return reply({ ok: false, error: "This chat has ended." });
+        }
         if (new Date() >= chat.endAt) {
           return reply({ ok: false, error: "The appointment time is over, so the chat is closed." });
         }
@@ -157,6 +173,29 @@ export const initSocket = (httpServer) => {
       } catch (err) {
         console.error(`chat:message failed: ${err.message}`);
         reply({ ok: false, error: "The message was not sent. Please try again." });
+      }
+    });
+
+    // Only the doctor can end the chat (spec B9 decision 3).
+    socket.on("chat:finish", async (payload, ack) => {
+      const reply = replier(ack);
+      try {
+        const bookingId = payload?.bookingId;
+        const chat = socket.data.chats.get(bookingId);
+        if (!chat || !socket.rooms.has(roomOf(bookingId))) {
+          return reply({ ok: false, error: "Join the chat first." });
+        }
+        if (chat.role !== "doctor") {
+          return reply({ ok: false, error: "Only the doctor can end the chat." });
+        }
+        const result = await endChat(bookingId, "doctor");
+        if (!result.ended) {
+          return reply({ ok: false, error: "This chat has already ended." });
+        }
+        reply({ ok: true, status: result.status });
+      } catch (err) {
+        console.error(`chat:finish failed: ${err.message}`);
+        reply({ ok: false, error: "Could not end the chat. Please try again." });
       }
     });
 

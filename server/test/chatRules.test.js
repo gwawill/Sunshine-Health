@@ -32,8 +32,14 @@ test("closed before the start and from the end", () => {
 });
 
 test("closed unless the booking is approved", () => {
-  for (const status of ["pending", "rejected", "completed", "missed"]) {
+  for (const status of ["pending", "rejected"]) {
     assert.match(chatClosedReason({ ...BOOKING, status }, DURING), /accepted appointment/, status);
+  }
+});
+
+test("a finished chat says it has ended", () => {
+  for (const status of ["completed", "missed"]) {
+    assert.match(chatClosedReason({ ...BOOKING, status }, DURING), /has ended/, status);
   }
 });
 

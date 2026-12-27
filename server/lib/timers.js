@@ -1,0 +1,67 @@
+// Small timers that run inside the server (design 8.7).
+// Today: end chats whose time is over (T10).
+// Later steps add alert timers, the review deadline and reminders.
+// From T23 they move to their own "scheduler" process.
+//
+// Every job is safe to run twice at the same time: each change only
+// matches rows that still need it (see lib/chatEnd.js).
+
+import prisma from "./db.js";
+import { endChat } from "./chatEnd.js";
+
+// How often the timers run. Default: every minute.
+export const timerIntervalMs = (env = process.env) => {
+  const value = Number(env.TIMER_INTERVAL_MS ?? 60000);
+  if (!Number.isInteger(value) || value < 1000 || value > 3600000) {
+    throw new Error("TIMER_INTERVAL_MS must be a whole number from 1000 to 3600000.");
+  }
+  return value;
+};
+
+// Ends every approved chat whose time is over.
+// Builds the job; "db" and "end" can be swapped in tests.
+export const makeChatTimeouts = ({ db, end }) => async (now = new Date()) => {
+  const due = await db.booking.findMany({
+    where: { status: "approved", endAt: { lte: now } },
+    select: { id: true },
+    take: 100,
+  });
+  let ended = 0;
+  for (const { id } of due) {
+    const result = await end(id, "timeout");
+    if (result.ended) ended++;
+  }
+  return { checked: due.length, ended };
+};
+
+export const runChatTimeouts = makeChatTimeouts({ db: prisma, end: endChat });
+
+// Runs a job, but never two copies of the same job at once in this process.
+export const makeGuardedJob = (name, job, log = console) => {
+  let running = false;
+  return async () => {
+    if (running) return { skipped: true };
+    running = true;
+    try {
+      return await job();
+    } catch (err) {
+      // A failed run is logged; the next run tries again.
+      log.error(`Timer "${name}" failed: ${err.message}`);
+      return { failed: true };
+    } finally {
+      running = false;
+    }
+  };
+};
+
+// Starts all timers. Returns a function that stops them.
+export const startTimers = (intervalMs = timerIntervalMs()) => {
+  const chatTimeouts = makeGuardedJob("chat timeouts", () => runChatTimeouts());
+  const handle = setInterval(chatTimeouts, intervalMs);
+  // Also run once soon after start-up, so nothing waits a whole minute.
+  const first = setTimeout(chatTimeouts, 5000);
+  return () => {
+    clearInterval(handle);
+    clearTimeout(first);
+  };
+};

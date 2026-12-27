@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Alert, Input, Button, Tag } from "antd";
+import { Alert, Input, Button, Tag, Popconfirm } from "antd";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../components/Layout";
@@ -10,6 +10,7 @@ import { connectChat, ask } from "../lib/socket";
 // The chat during an appointment (spec story 4).
 // It opens only for an accepted booking, during the booked time.
 // Messages can be sent only when both people are here.
+// Only the doctor can end it, with "Finish" (or it ends when time is over).
 
 const ChatRoom = () => {
   const { bookingId } = useParams();
@@ -68,6 +69,15 @@ const ChatRoom = () => {
     socket.on("chat:message", (m) => {
       if (m.bookingId === bookingId) addMessages([m]);
     });
+    socket.on("chat:ended", (e) => {
+      if (e.bookingId !== bookingId) return;
+      setStatus("closed");
+      setClosedReason(
+        e.endedBy === "doctor"
+          ? "The doctor ended the chat. Thank you."
+          : "The appointment time is over, so the chat has ended."
+      );
+    });
 
     return () => {
       socket.emit("chat:leave", { bookingId });
@@ -97,6 +107,13 @@ const ChatRoom = () => {
     }
   };
 
+  // Doctor only: end the chat for both people.
+  const handleFinish = async () => {
+    const reply = await ask(socketRef.current, "chat:finish", { bookingId });
+    if (!reply.ok) toast.error(reply.error);
+    // On success the server sends "chat:ended" to both people.
+  };
+
   const nameOf = (senderRole) =>
     senderRole === role ? "You" : senderRole === "doctor" ? "Doctor" : "Patient";
 
@@ -118,6 +135,19 @@ const ChatRoom = () => {
               <small className="text-muted">
                 The chat closes at {moment(endsAt).format("HH:mm")}.
               </small>
+            )}
+            {role === "doctor" && (
+              <Popconfirm
+                title="End the chat for both of you?"
+                description="You cannot open it again."
+                okText="Finish"
+                cancelText="Cancel"
+                onConfirm={handleFinish}
+              >
+                <Button danger size="small" className="ms-auto">
+                  Finish
+                </Button>
+              </Popconfirm>
             )}
           </div>
         )}

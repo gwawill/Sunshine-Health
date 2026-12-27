@@ -80,10 +80,16 @@ model Booking {
   // The real start and end time, in UTC. Built from date + time.
   startAt      DateTime?   @db.Timestamptz
   endAt        DateTime?   @db.Timestamptz
+  // ---- Added in T10: how the chat ended. ----
+  chatEndedAt  DateTime?   @db.Timestamptz
+  // doctor / timeout
+  chatEndedBy  String?
   chatMessages ChatMessage[]
 
   @@index([doctorId, date, time])
   @@index([userId])
+  // The timer looks for approved bookings whose time is over.
+  @@index([status, endAt])
 }
 
 // A PHQ-9 + GAD-7 assessment, filled in when booking (design 5.4).
