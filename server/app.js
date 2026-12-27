@@ -6,6 +6,7 @@ import connectDB from "./database/db.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
+import healthRoutes from "./routes/healthRoutes.js";
 
 // DOTENV CONFIGURATION
 dotenv.config();
@@ -17,6 +18,11 @@ const app = express();
 app.use(cors());
 app.use(morgan("dev"));
 app.use(express.json());
+
+// HEALTH CHECK
+// It sits before the database step below, so it can still answer
+// "mongo down" instead of a plain 500 error.
+app.use("/api/v1/health", healthRoutes);
 
 // DATABASE CONFIGURATION
 app.use(async (req, res, next) => {

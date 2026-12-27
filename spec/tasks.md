@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26
+Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02).
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -28,7 +28,7 @@ Run the app and check that these still work:
 5. Notifications: see them, mark as seen, delete seen.
 6. The admin lists users and doctors.
 
-From T07 on, step 3 includes the assessment.
+From T08 on, step 3 includes the assessment.
 
 ---
 
@@ -50,15 +50,47 @@ From T07 on, step 3 includes the assessment.
 - Do:
   - Add `config/env.js`. It checks the `.env` keys at start-up.
   - `server.js` uses `http.createServer(app)`, ready for Socket.IO later.
-  - Add `GET /api/v1/health`. It reports MongoDB status.
+  - Add `GET /api/v1/health`. It reports the database status.
   - Add `"test": "node --test"` to `server/package.json`.
   - Add `server/.env.example`.
 - Check: `npm test` runs. `/api/v1/health` answers. Regression check.
 - Spec: rule A1, A8.
 
-### T02 — Role and ownership checks
+### T02 — Move from MongoDB to PostgreSQL (Supabase)
+
+This is the biggest groundwork task. The database switch must happen in one
+commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 - Needs: T01
+- Before: the user creates a Supabase project for development and tests,
+  and puts `DATABASE_URL` and `DIRECT_URL` in `server/.env`.
+- Do:
+  - Add Prisma to `server/`. Check the current Prisma docs for the setup
+    it recommends with Supabase.
+  - `prisma/schema.prisma` with the current tables: `User`, `Doctor`,
+    `Booking`, `Notification` (design 5.2). Create the first migration.
+  - Lock down Supabase (design 5.0): turn on RLS on every table in the
+    migration. The user turns off the Data API in the Supabase settings.
+  - `lib/db.js` (one shared Prisma client) and `lib/legacyShape.js`
+    (old answer shape: `_id`, `doctorInfo`, `userInfo`, notification arrays).
+  - Rewrite the three controllers and `authMiddleware` to use Prisma.
+    Same routes, same answers.
+  - Health checks the database with a simple query.
+  - `.env` keys: `DATABASE_URL` and `DIRECT_URL` replace `MONGO_URL`.
+  - Remove `mongoose`, the old `Models/` files and `database/db.js`.
+  - Unit tests for `legacyShape.js`.
+- Check:
+  - `npx prisma migrate deploy` works on the development project.
+  - The Supabase Data API cannot read our tables.
+  - The API regression script passes for every feature in rule A1.
+  - The old client works with the new server, by hand: every step of
+    the regression check.
+  - No `mongoose` import is left in `server/`.
+- Spec: rule A1, A3, A6. Design 5.0, 5.1, 5.2.
+
+### T03 — Role and ownership checks
+
+- Needs: T02
 - Do:
   - Add `middleware/requireRole.js`. `authMiddleware` also sets `req.userId`.
   - Admin routes become admin only.
@@ -66,7 +98,6 @@ From T07 on, step 3 includes the assessment.
     Update `client/src/api/api.js` to send the token for them.
   - `updateAppointmentStatus`: doctor only, own bookings only.
   - Booking loads the doctor from the database to send the notification.
-  - Add the missing `await` before `user.save()` in `changeAccountStatus`.
 - Check:
   - A patient token on `/admin/getAllUser` gets 403.
   - A doctor cannot change another doctor's booking (403).
@@ -74,18 +105,18 @@ From T07 on, step 3 includes the assessment.
   - Regression check, using the real client.
 - Spec: FR-020, rule A3. Design 7.1.
 
-### T03 — Encryption and audit log
+### T04 — Encryption and audit log
 
-- Needs: T01
+- Needs: T02
 - Do:
-  - `lib/crypto.js` with AES-256-GCM, and the Mongoose field helper.
-  - `Models/AuditLogModel.js` and `lib/audit.js`.
+  - `lib/crypto.js` with AES-256-GCM, and the Prisma helper that encrypts and decrypts fields.
+  - `AuditLog` table (with the insert-only trigger) and `lib/audit.js`.
   - Unit tests: encrypt then decrypt gives the same text;
     a changed value fails to decrypt; a missing key stops start-up.
 - Check: `npm test` passes. Regression check.
-- Spec: FR-013, FR-014. Design 5.8, 7.3, 7.6.
+- Spec: FR-013, FR-014. Design 5.10, 7.3, 7.6.
 
-### T04 — Scoring and risk rules
+### T05 — Scoring and risk rules
 
 - Needs: T01
 - Do:
@@ -96,7 +127,7 @@ From T07 on, step 3 includes the assessment.
 - Check: `npm test` passes. Regression check.
 - Spec: Story 1, 2. FR-001, FR-003, FR-004. Design 7.2.
 
-### T05 — TypeScript in the client
+### T06 — TypeScript in the client
 
 - Needs: T00
 - Do:
@@ -110,24 +141,24 @@ From T07 on, step 3 includes the assessment.
 
 ## Phase 2 — Assessment and safety at booking (P1)
 
-### T06 — Assessment API
+### T07 — Assessment API
 
-- Needs: T02, T03, T04
+- Needs: T03, T04, T05
 - Do:
-  - `Models/AssessmentModel.js` (answers encrypted).
+  - `Assessment` table (answers encrypted).
   - `GET /care/assessments/current` and `POST /care/assessments`.
   - No alert yet. Just save `highRisk`.
 - Check:
   - `curl` a valid assessment: totals and labels are right.
   - Bad answers get 422.
   - A second call within 14 days returns the same assessment as current.
-  - Answers look like `v1:...` in MongoDB.
+  - Answers look like `v1:...` in the database.
   - Regression check.
 - Spec: Story 1. FR-001, FR-002.
 
-### T07 — Booking with the assessment
+### T08 — Booking with the assessment
 
-- Needs: T05, T06
+- Needs: T06, T07
 - Do:
   - `AssessmentForm.tsx` and `CrisisBanner.tsx`, shown in `BookingPage`
     before "Book Now". Skipped when a valid assessment exists.
@@ -142,9 +173,9 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 1, 2 (banner part). FR-005, FR-006.
 
-### T08 — Doctor sees the assessment
+### T09 — Doctor sees the assessment
 
-- Needs: T07
+- Needs: T08
 - Do:
   - `GET /care/bookings/:id/assessment` (own bookings only).
   - `AssessmentBadge.tsx` in the old `DoctorAppointments` table:
@@ -156,9 +187,9 @@ From T07 on, step 3 includes the assessment.
 
 ## Phase 3 — Live events and alerts (P1)
 
-### T09 — Socket.IO and live notifications
+### T10 — Socket.IO and live notifications
 
-- Needs: T01, T05
+- Needs: T01, T06
 - Do:
   - `socket/index.js`: login check on connect, personal room `user:<id>`.
   - `lib/realtime.js` (in-process for now) and `lib/notify.js`.
@@ -170,13 +201,13 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 7 (live part). Design 8.8, 9.5.
 
-### T10 — High-risk alert at booking
+### T11 — High-risk alert at booking
 
-- Needs: T08, T09
+- Needs: T09, T10
 - Do:
-  - `Models/AlertModel.js` and `lib/alerts.js` (create, acknowledge).
+  - `Alert` and `AlertSend` tables, and `lib/alerts.js` (create, acknowledge).
   - A high-risk booking creates an alert for the booked doctor:
-    live pop-up and in-app notification. (Email comes in T12.)
+    live pop-up and in-app notification. (Email comes in T13.)
   - `GET /alerts` and `POST /alerts/:id/acknowledge`.
   - `AlertPopup.tsx` and `AlertList.tsx` in `Layout`.
 - Check:
@@ -186,7 +217,7 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 2 (item 4), Story 7 (items 1, 2, 5, 8). FR-018.
 
-### T11 — RabbitMQ and the worker process
+### T12 — RabbitMQ and the worker process
 
 - Needs: T01
 - Do:
@@ -204,9 +235,9 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: rule A6. Design 8.8, 8.9.
 
-### T12 — Email for alerts
+### T13 — Email for alerts
 
-- Needs: T10, T11
+- Needs: T11, T12
 - Do:
   - `lib/mailer.js` and `worker/jobs/sendEmail.js`.
   - Alerts also queue an email. Templates hold no PHI.
@@ -216,9 +247,9 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 7 (items 2, 4). FR-019.
 
-### T13 — Scheduler and alert timers
+### T14 — Scheduler and alert timers
 
-- Needs: T12
+- Needs: T13
 - Do:
   - `scheduler/index.js` and `scheduler/tasks/alertTimers.js`.
   - Resend at 15 minutes. Admin at 30 minutes. Admin resend every 15 minutes.
@@ -236,11 +267,11 @@ From T07 on, step 3 includes the assessment.
 
 ## Phase 4 — Chat and session analysis (P1)
 
-### T14 — Appointment chat
+### T15 — Appointment chat
 
-- Needs: T07, T09
+- Needs: T08, T10
 - Do:
-  - `Models/ChatMessageModel.js` (text encrypted).
+  - `ChatMessage` table (text encrypted).
   - Socket events `chat:join`, `chat:message`, `chat:presence`.
   - Rules: approved booking, inside the time window, both people present.
   - `GET /care/chat/:bookingId/messages`.
@@ -248,14 +279,14 @@ From T07 on, step 3 includes the assessment.
 - Check:
   - Outside the time window, join is refused.
   - With one person present, sending is refused.
-  - With both present, messages arrive live and are encrypted in MongoDB.
+  - With both present, messages arrive live and are encrypted in the database.
   - A third user cannot join.
   - Regression check.
 - Spec: Story 4 (items 1–5). FR-007.
 
-### T15 — Ending the chat
+### T16 — Ending the chat
 
-- Needs: T13, T14
+- Needs: T14, T15
 - Do:
   - `endChat()` in one place.
   - `chat:finish` (doctor only) and `scheduler/tasks/chatTimeouts.js`.
@@ -270,7 +301,7 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 4 (items 6–8). FR-008, FR-009. Design 6, 8.3.
 
-### T16 — PHI removal
+### T17 — PHI removal
 
 - Needs: T01
 - Do:
@@ -280,13 +311,13 @@ From T07 on, step 3 includes the assessment.
 - Check: `npm test` passes. Regression check.
 - Spec: FR-011, SC-005. Design 7.4.
 
-### T17 — Session analysis in the worker
+### T18 — Session analysis in the worker
 
-- Needs: T03, T15, T16
+- Needs: T04, T16, T17
 - Do:
   - `llm/client.js` (BAA check), `llm/prompt.js`, `llm/schema.js`.
   - `worker/jobs/sessionAnalysis.js`, as in design 8.4.
-  - `Models/SettingsModel.js` with the default threshold.
+  - `Settings` table with the default threshold.
   - Medication word check. Risk level from the threshold.
   - Audit entry for every call. Retry, then the `failed` path.
   - High risk creates an alert with `source: session` (no live pop-up).
@@ -300,11 +331,11 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 5. FR-010–FR-013, FR-015. SC-004, SC-005.
 
-### T18 — Doctor review
+### T19 — Doctor review
 
-- Needs: T17
+- Needs: T18
 - Do:
-  - `Models/TreatmentPlanModel.js`.
+  - `TreatmentPlan` and `PlanTask` tables.
   - `GET /care/analyses`, `GET /care/analyses/:id`, `POST /care/analyses/:id/review`.
   - `ReviewList.tsx` and `ReviewPage.tsx`. Medication warning.
     Empty form when the analysis failed.
@@ -322,9 +353,9 @@ From T07 on, step 3 includes the assessment.
 
 ## Phase 5 — Between visits (P2)
 
-### T19 — Patient plan screen
+### T20 — Patient plan screen
 
-- Needs: T18
+- Needs: T19
 - Do:
   - `GET /care/plan` and `POST /care/plan/tasks/:taskId/done`.
   - `MyPlan.tsx` at `/my-plan`, with a menu item.
@@ -335,11 +366,11 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 8 (items 1–3). FR-016.
 
-### T20 — Reminders, weekly check-in and disengagement
+### T21 — Reminders, weekly check-in and disengagement
 
-- Needs: T13, T19
+- Needs: T14, T20
 - Do:
-  - `Models/CheckInModel.js` and `POST /care/checkins`.
+  - `CheckIn` table and `POST /care/checkins`.
   - `CheckInForm.tsx` inside `MyPlan`. Crisis banner on high risk.
   - High-risk check-in creates an alert with a live pop-up.
   - Scheduler tasks: `taskReminders`, `checkInPrompts`, `disengagement`.
@@ -350,9 +381,9 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 8 (items 4–7). FR-021.
 
-### T21 — Follow-up and referral
+### T22 — Follow-up and referral
 
-- Needs: T18
+- Needs: T19
 - Do:
   - `POST /care/bookings/:id/follow-up` (starts `approved`).
   - `POST /care/bookings/:id/referral` (starts `pending`).
@@ -366,9 +397,9 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 9. FR-022.
 
-### T22 — Admin safety dashboard
+### T23 — Admin safety dashboard
 
-- Needs: T18, T20
+- Needs: T19, T21
 - Do:
   - The `/admin/safety/*` routes.
   - `SafetyDashboard.tsx` at `/admin/safety`: right/wrong counts,
@@ -384,9 +415,9 @@ From T07 on, step 3 includes the assessment.
 
 ## Phase 6 — Progress, speed and production (P3)
 
-### T23 — Doctor progress view
+### T24 — Doctor progress view
 
-- Needs: T20
+- Needs: T21
 - Do:
   - `GET /care/patients/:patientId/progress`.
   - `PatientProgress.tsx`: score trend lines (SVG), moods, task completion.
@@ -394,9 +425,9 @@ From T07 on, step 3 includes the assessment.
 - Check: data matches the database. Other doctors get 403. Regression check.
 - Spec: Story 3 (item 2), Story 11.
 
-### T24 — Speed: indexes and cache
+### T25 — Speed: indexes and cache
 
-- Needs: T21
+- Needs: T22
 - Do:
   - Measure p95 with `autocannon` first. Save the numbers.
   - Add the indexes and `lib/cache.js`, as in design 11.
@@ -404,9 +435,9 @@ From T07 on, step 3 includes the assessment.
 - Check: both measurements are real runs. Regression check.
 - Spec: Story 12 (item 1).
 
-### T25 — PM2 and worker scaling
+### T26 — PM2 and worker scaling
 
-- Needs: T17
+- Needs: T18
 - Do:
   - `ecosystem.config.cjs` with all processes.
   - `scaler/index.js`, as in design 12.3. Unit test for the math.
@@ -416,9 +447,9 @@ From T07 on, step 3 includes the assessment.
   - Regression check.
 - Spec: Story 12 (item 2).
 
-### T26 — Blue/green release with rollback
+### T27 — Blue/green release with rollback
 
-- Needs: T25
+- Needs: T26
 - Do:
   - `deploy/nginx.conf` (with WebSocket headers) and `deploy/deploy.js`.
   - Release steps written in `README.md`.
@@ -433,9 +464,9 @@ From T07 on, step 3 includes the assessment.
 
 ## Phase 7 — Browser tests and docs (last)
 
-### T27 — Cypress tests
+### T28 — Cypress tests
 
-- Needs: T22
+- Needs: T23
 - Do:
   - Cypress in `client/`, with a seed script for test users.
   - Tests: booking with assessment, high-risk alert and acknowledge,
@@ -444,9 +475,9 @@ From T07 on, step 3 includes the assessment.
 - Check: all tests pass in a headless run. Regression check.
 - Spec: Story 13, rule A8.
 
-### T28 — Docs
+### T29 — Docs
 
-- Needs: T27
+- Needs: T28
 - Do:
   - Update `README.md`: features, setup, all processes, `.env` keys.
   - Check that the `CLAUDE.md` business logic still matches `spec/spec.md`.
@@ -457,13 +488,13 @@ From T07 on, step 3 includes the assessment.
 ## Order at a glance
 
 ```
-T00 -> T01 -> T02 -> T03 -> T04 -> T05
-            -> T06 -> T07 -> T08
-            -> T09 -> T10 -> T11 -> T12 -> T13
-            -> T14 -> T15 -> T16 -> T17 -> T18
-            -> T19 -> T20 -> T21 -> T22
-            -> T23 -> T24 -> T25 -> T26
-            -> T27 -> T28
+T00 -> T01 -> T02 -> T03 -> T04 -> T05 -> T06
+            -> T07 -> T08 -> T09
+            -> T10 -> T11 -> T12 -> T13 -> T14
+            -> T15 -> T16 -> T17 -> T18 -> T19
+            -> T20 -> T21 -> T22 -> T23
+            -> T24 -> T25 -> T26 -> T27
+            -> T28 -> T29
 ```
 
 We do them one by one, in this order, even where two could run side by side.

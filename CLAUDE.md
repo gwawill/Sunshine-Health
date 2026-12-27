@@ -71,6 +71,7 @@ commit messages.
 A doctor appointment booking app.
 
 - `server/` — Node.js, Express, MongoDB (Mongoose). JavaScript (ES modules).
+  MongoDB is being replaced by PostgreSQL in task T02 (see below).
 - `client/` — React (Create React App), Ant Design, Redux. JavaScript.
 - Roles: patient (normal user), doctor, admin. There is **no on-call doctor**.
 - Patients book appointments. Doctors accept or reject them.
@@ -84,8 +85,16 @@ safety. (HIPAA is the US law for protecting health data.)
 
 ### Technology rules
 
-- Keep the current backend: **Express + MongoDB**. No FastAPI. No PostgreSQL.
-- **No Docker. No AWS** (no ECS, no Parameter Store). **No Terraform.**
+- Keep the current backend: **Express**. No FastAPI.
+- Database: **PostgreSQL on Supabase**, used through **Prisma**.
+  MongoDB is replaced (decided 2026-12-27). We start with an empty database.
+  - Supabase is only the database. Do not use Supabase login, storage,
+    real-time or its automatic REST API (keep the Data API turned off).
+  - Old API answers keep their MongoDB shape (`_id` and so on),
+    so the old pages keep working.
+- **No Docker. No Terraform.**
+- **We never run or manage anything on AWS ourselves** (no ECS, no Parameter
+  Store). Supabase hosts its databases on AWS. The user accepted this.
 - **Ignore Vercel limits.** The server can run all the time.
 - Background work uses **RabbitMQ** (a message queue) with a separate worker.
 - Real-time messages use **Socket.IO**.
@@ -157,6 +166,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows, deployment.
-- `spec/tasks.md` — the steps, T00 to T28. Do them in order.
+- `spec/tasks.md` — the steps, T00 to T29. Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.

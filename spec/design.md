@@ -1,7 +1,7 @@
 # Design — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26
+Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase.
 Other files: `spec.md` (what and why), `tasks.md` (the steps)
 
 This file says **how** we build what `spec.md` asks for.
@@ -32,12 +32,15 @@ Problems in the current code that this upgrade must fix:
    We add one real start time (`startAt`).
 7. **Time zones.** Dates are read in the server's time zone.
    We keep that for now, and store `startAt` in UTC.
+8. **The database changes.** MongoDB is replaced by PostgreSQL on Supabase,
+   in task T02. We start with an empty database. The old answer shapes stay
+   the same, so the old client keeps working (section 5.1).
 
 ---
 
 ## 2. Big picture
 
-Four Node processes. All share MongoDB and RabbitMQ.
+Four Node processes. All share PostgreSQL (on Supabase) and RabbitMQ.
 
 ```
                  Browser (React)
@@ -49,7 +52,7 @@ Four Node processes. All share MongoDB and RabbitMQ.
         +-----------------------------+
            |          |          ^
            v          v          | live events
-       MongoDB     RabbitMQ -----+
+     PostgreSQL    RabbitMQ -----+
            ^          |
            |          v
         +-------------------+      +-------------------+
@@ -57,7 +60,7 @@ Four Node processes. All share MongoDB and RabbitMQ.
         |  (LLM, email)     |      | (BAA signed only) |
         +-------------------+      +-------------------+
            ^
-           |  reads and updates timers in MongoDB
+           |  reads and updates timers in PostgreSQL
         +-------------------+      +-------------------+
         |  scheduler        |      |  scaler           |
         |  (every minute)   |      | (queue length ->  |
@@ -82,12 +85,18 @@ Why separate processes:
 
 ## 3. Folder layout
 
-New files only. Existing files stay where they are.
+New files only. Existing files stay where they are, except the MongoDB
+files (`Models/`, `database/db.js`). Task T02 removes those.
 
 ```
 server/
   config/env.js              read and check .env at start-up
+  prisma/
+    schema.prisma            all tables (section 5)
+    migrations/              table changes, committed with the code
   lib/
+    db.js                    one shared Prisma client, with field encryption
+    legacyShape.js           old answer shape for old pages (section 5.1)
     scoring.js               PHQ-9 and GAD-7 totals and labels
     risk.js                  safety rules, risk level from a score
     crypto.js                encrypt and decrypt text fields
@@ -104,7 +113,6 @@ server/
     prompt.js                build the prompt from safe data
     schema.js                JSON shape the LLM must return
   middleware/requireRole.js  role and ownership checks
-  Models/                    new models (section 5)
   controllers/               new controllers per feature
   routes/careRoutes.js       new care routes
   routes/alertRoutes.js      new alert routes
@@ -141,6 +149,7 @@ client/cypress/              browser tests (last step)
 
 | Where | Package | Why |
 | --- | --- | --- |
+| server | `prisma` (dev), `@prisma/client` | Talk to PostgreSQL. Replaces `mongoose` (T02). Any extra driver package is chosen in T02 from the current Prisma docs. |
 | server | `socket.io` | Live chat and alerts |
 | server | `amqplib` | RabbitMQ client |
 | server | `openai` | LLM calls |
@@ -158,147 +167,300 @@ A hosted RabbitMQ service also works. No Docker.
 
 ---
 
-## 5. Data model
+## 5. Data model (PostgreSQL)
 
-All new fields on old models are optional. Old records still load.
-Fields marked **enc** are encrypted before saving (section 7.3).
+### 5.0 Database, Prisma and Supabase
 
-### 5.1 Booking (changed)
+- The database is PostgreSQL, hosted on Supabase.
+- Supabase is only the database. We do not use Supabase login, storage,
+  real-time or its automatic REST API.
+- The server talks to the database through Prisma.
+  - The tables are written in `server/prisma/schema.prisma`.
+  - Table changes are Prisma migrations in `server/prisma/migrations/`.
+    They are committed with the code.
+- Two connection strings in `.env`:
+  - `DATABASE_URL`: the Supabase connection pooler. The running processes use it.
+  - `DIRECT_URL`: the direct connection. Only `prisma migrate` uses it.
+- Lock-down (spec rule A3):
+  - Turn off the Supabase Data API (its automatic public REST API)
+    in the project settings.
+  - Turn on Row Level Security (RLS, a per-row access rule) on every table,
+    with no policies. So if the Data API is ever turned on by mistake,
+    it still returns nothing. Our server connects as the database owner,
+    so RLS does not block it.
+  - The Supabase `anon` and `service_role` keys are never used anywhere.
+- Two Supabase projects: one for development and tests, one for production.
+  Tests never touch production.
+- IDs are UUIDs. Times are `timestamptz`, stored in UTC.
+- Fields marked **enc** are encrypted before saving (section 7.3).
+  They are `text` columns that hold `v1:...`.
+  Lists are turned into JSON first, then encrypted.
+- New columns on old tables are optional, or have a default.
 
-| Field | Type | Note |
+### 5.1 Keeping old pages working
+
+The old client expects MongoDB-style answers. It reads `_id`.
+A booking holds a full `doctorInfo` and `userInfo` object.
+The user holds two notification arrays.
+
+So the server keeps that shape for the old routes:
+
+- Every record in an answer gets `_id`, with the same value as `id`.
+- Booking answers include `doctorInfo` and `userInfo` objects, as before.
+- The user answer still has `unSeenNotifications` and `seenNotifications`.
+  They are built from the `Notification` table.
+- `lib/legacyShape.js` does this in one place.
+
+New routes and new TypeScript screens use the normal `id`.
+
+### 5.2 Current tables (moved from MongoDB in T02)
+
+We start with an empty database. No old data is copied.
+
+**User**
+
+| Column | Type | Note |
 | --- | --- | --- |
-| status | String | Adds `completed`, `missed`. Old values stay. |
-| assessmentId | ObjectId → Assessment | The assessment used for this booking |
-| startAt | Date (UTC) | Real start time. Built from `date` + `time` |
-| endAt | Date (UTC) | `startAt` + 60 minutes |
-| chat.startedAt | Date | First message time |
-| chat.endedAt | Date | |
-| chat.endedBy | `doctor` / `timeout` | |
-| followUpOf | ObjectId → Booking | Set when the doctor books a follow-up |
-| referredFrom | ObjectId → Booking | Set on a referral |
-| referralConfirmed | Boolean | Patient confirmed the referral |
+| id | uuid | |
+| name | text | |
+| email | text, unique | |
+| password | text | bcrypt hash |
+| isDoctor | boolean, default false | |
+| isAdmin | boolean, default false | |
+| createdAt, updatedAt | timestamptz | |
 
-### 5.2 Assessment (new)
+**Doctor**
 
-| Field | Type | Note |
+| Column | Type | Note |
 | --- | --- | --- |
-| patientId | ObjectId → User | |
+| id | uuid | |
+| userId | uuid → User, unique | One doctor record per user |
+| firstName, lastName | text | |
+| phoneNumber | text | Was a number. Text keeps leading zeros. |
+| website, address, department, specialization, experience | text | |
+| feePerConsultation | integer | |
+| timings | text[] | For example `["09:00", "17:00"]` |
+| status | text, default `pending` | `pending` / `approved` / `rejected` |
+| createdAt, updatedAt | timestamptz | |
+
+Index: `status`.
+
+**Booking**
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| userId | uuid → User | The patient |
+| doctorId | uuid → Doctor | |
+| date | text | Same format as today |
+| time | text | Same format as today |
+| status | text, default `pending` | |
+| createdAt, updatedAt | timestamptz | |
+
+MongoDB kept the doctor twice (`doctorId` and `doctorInfo`), and the patient
+twice (`userId` and `userInfo`). Here each is one foreign key.
+`doctorInfo` and `userInfo` are built from them (section 5.1).
+
+Indexes: `(doctorId, date, time)` for the availability check, and `userId`.
+
+**Notification** (new table, replaces the two arrays on the user)
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| userId | uuid → User | Who gets it |
+| type | text | Same values as today |
+| message | text | |
+| data | jsonb | Optional extra data, as today |
+| onClickPath | text | |
+| seen | boolean, default false | |
+| createdAt | timestamptz | |
+
+Index: `(userId, seen)`.
+
+### 5.3 Booking: new columns
+
+Added in later tasks. All optional.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| status | text | Adds `completed`, `missed` |
+| assessmentId | uuid → Assessment | The assessment used for this booking |
+| startAt | timestamptz | Real start time, built from `date` + `time` |
+| endAt | timestamptz | `startAt` + 60 minutes |
+| chatStartedAt | timestamptz | First message time |
+| chatEndedAt | timestamptz | |
+| chatEndedBy | text | `doctor` / `timeout` |
+| followUpOfId | uuid → Booking | Set when the doctor books a follow-up |
+| referredFromId | uuid → Booking | Set on a referral |
+| referralConfirmed | boolean | Patient confirmed the referral |
+
+Index: `(status, endAt)`, for chat time-outs.
+
+### 5.4 Assessment (new)
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| patientId | uuid → User | |
 | phq9Answers | **enc** | 9 numbers |
 | gad7Answers | **enc** | 7 numbers |
-| phq9Total, gad7Total | Number | Plain, so trends can be queried |
-| phq9Label, gad7Label | String | From `lib/scoring.js` |
-| selfHarm | Number | Question 9 answer |
-| highRisk | Boolean | From `lib/risk.js` |
-| validUntil | Date | `createdAt` + 14 days |
+| phq9Total, gad7Total | integer | Plain, so trends can be queried |
+| phq9Label, gad7Label | text | From `lib/scoring.js` |
+| selfHarm | integer | Question 9 answer |
+| highRisk | boolean | From `lib/risk.js` |
+| validUntil | timestamptz | `createdAt` + 14 days |
+| createdAt | timestamptz | |
 
-Index: `{ patientId: 1, createdAt: -1 }`.
+Index: `(patientId, createdAt)`.
 
-### 5.3 ChatMessage (new)
+### 5.5 ChatMessage (new)
 
-| Field | Type | Note |
+| Column | Type | Note |
 | --- | --- | --- |
-| bookingId | ObjectId → Booking | |
-| senderId | ObjectId → User | |
-| senderRole | `patient` / `doctor` | |
+| id | uuid | |
+| bookingId | uuid → Booking | |
+| senderId | uuid → User | |
+| senderRole | text | `patient` / `doctor` |
 | text | **enc** | |
-| sentAt | Date | |
+| sentAt | timestamptz | |
 
-Index: `{ bookingId: 1, sentAt: 1 }`.
+Index: `(bookingId, sentAt)`.
 
-### 5.4 SessionAnalysis (new)
+### 5.6 SessionAnalysis (new)
 
-| Field | Type | Note |
+| Column | Type | Note |
 | --- | --- | --- |
-| bookingId | ObjectId → Booking | Unique. One per appointment |
-| patientId, doctorId | ObjectId | |
-| status | `queued` / `processing` / `ready` / `failed` / `reviewed` | |
-| attempts | Number | |
+| id | uuid | |
+| bookingId | uuid → Booking, unique | One per appointment |
+| patientId | uuid → User | |
+| doctorId | uuid → Doctor | |
+| status | text | `queued` / `processing` / `ready` / `failed` / `reviewed` |
+| attempts | integer, default 0 | |
 | summary | **enc** | LLM draft |
-| riskScore | Number 0–100 | LLM |
+| riskScore | integer 0–100 | LLM |
 | riskReasons | **enc** | LLM |
-| riskLevel | `low` / `medium` / `high` | Set by the server from the score |
-| thresholdUsed | Number | Threshold at the time of analysis |
-| planDraft | **enc** | Five parts (section 5.5) |
-| medicationFlag | Boolean | Medication words found in the draft |
-| reviewDueAt | Date | Chat end + 24 hours |
-| review.summary | **enc** | Doctor's final text |
-| review.riskMark | `right` / `wrong` | |
-| review.reviewedAt | Date | |
-| overdueAlertSent | Boolean | |
+| riskLevel | text | `low` / `medium` / `high`. Set by the server from the score |
+| thresholdUsed | integer | Threshold at the time of analysis |
+| planDraft | **enc** | Five parts (section 5.7) |
+| medicationFlag | boolean | Medication words found in the draft |
+| reviewDueAt | timestamptz | Chat end + 24 hours |
+| reviewSummary | **enc** | Doctor's final text |
+| riskMark | text | `right` / `wrong` |
+| reviewedAt | timestamptz | |
+| overdueAlertSent | boolean, default false | |
+| createdAt, updatedAt | timestamptz | |
 
-### 5.5 TreatmentPlan (new)
+Index: `(doctorId, status)`, and `(status, reviewDueAt)`.
 
-One document per version. The newest approved one is the current plan.
+### 5.7 TreatmentPlan and PlanTask (new)
 
-| Field | Type | Note |
+One `TreatmentPlan` row per version. The newest approved one is the current plan.
+
+**TreatmentPlan**
+
+| Column | Type | Note |
 | --- | --- | --- |
-| patientId, doctorId | ObjectId | |
-| version | Number | 1, 2, 3… |
-| analysisId | ObjectId → SessionAnalysis | |
+| id | uuid | |
+| patientId | uuid → User | |
+| doctorId | uuid → Doctor | |
+| version | integer | 1, 2, 3… |
+| analysisId | uuid → SessionAnalysis | Empty if written by hand |
 | goals | **enc** | List of text |
-| tasks | Array | `{ taskId, text (enc), doneDates: [Date] }` |
 | careSteps | **enc** | Doctor care steps |
-| nextAppointmentDate | Date | Set by the doctor |
+| nextAppointmentDate | timestamptz | Set by the doctor |
 | warningSigns | **enc** | List of text |
-| status | `approved` / `replaced` | Only approved plans are saved here |
-| approvedAt | Date | |
+| status | text | `approved` / `replaced`. Only approved plans are saved |
+| approvedAt | timestamptz | |
 
-Index: `{ patientId: 1, status: 1, version: -1 }`.
+Unique: `(patientId, version)`.
 
-### 5.6 CheckIn (new)
+**PlanTask**
 
-| Field | Type | Note |
+| Column | Type | Note |
 | --- | --- | --- |
-| patientId | ObjectId | |
-| weekStart | Date | Monday of that week |
-| mood | Number 1–5 | |
-| selfHarm | Number 0–3 | |
+| id | uuid | |
+| planId | uuid → TreatmentPlan | |
+| text | **enc** | |
+| sortOrder | integer | |
+| doneDates | date[] | Days the patient ticked it |
+
+### 5.8 CheckIn (new)
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| patientId | uuid → User | |
+| weekStart | date | Monday of that week |
+| mood | integer 1–5 | |
+| selfHarm | integer 0–3 | |
 | note | **enc** | Optional |
-| highRisk | Boolean | From `lib/risk.js` |
+| highRisk | boolean | From `lib/risk.js` |
+| createdAt | timestamptz | |
 
-Unique index: `{ patientId: 1, weekStart: 1 }`.
+Unique: `(patientId, weekStart)`.
 
-### 5.7 Alert (new)
+### 5.9 Alert and AlertSend (new)
 
-| Field | Type | Note |
+**Alert**
+
+| Column | Type | Note |
 | --- | --- | --- |
-| type | `high-risk` / `review-overdue` / `disengaged` / `analysis-failed` | |
-| source | `booking` / `session` / `checkin` / `system` | |
-| patientId, doctorId | ObjectId | |
-| refId | ObjectId | The assessment, analysis or check-in |
-| status | `open` / `acknowledged` | |
-| sends | Array | `{ at, channels: ['live','inapp','email'], to: userId }` |
-| nextActionAt | Date | When the scheduler looks at it next |
-| stage | `doctor` / `doctor-resent` / `admin` | |
-| acknowledgedBy, acknowledgedAt | | |
+| id | uuid | |
+| type | text | `high-risk` / `review-overdue` / `disengaged` / `analysis-failed` |
+| source | text | `booking` / `session` / `checkin` / `system` |
+| patientId | uuid → User | |
+| doctorId | uuid → Doctor | |
+| refId | uuid | The assessment, analysis or check-in |
+| status | text | `open` / `acknowledged` |
+| stage | text | `doctor` / `doctor-resent` / `admin` |
+| nextActionAt | timestamptz | When the scheduler looks at it next |
+| acknowledgedById | uuid → User | |
+| acknowledgedAt | timestamptz | |
+| createdAt | timestamptz | |
 
-Index: `{ status: 1, nextActionAt: 1 }`.
+Index: `(status, nextActionAt)`.
 
-### 5.8 AuditLog (new)
+**AlertSend** (one row per send)
 
-Insert only. No route can change or delete it.
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| alertId | uuid → Alert | |
+| toUserId | uuid → User | |
+| channels | text[] | `live`, `inapp`, `email` |
+| sentAt | timestamptz | |
 
-| Field | Note |
-| --- | --- |
-| at | Time |
-| actorId, actorRole | Who started it. `system` for timers |
-| action | e.g. `llm.session_analysis`, `alert.acknowledge`, `settings.threshold`, `plan.approve` |
-| targetType, targetId | What it was about |
-| provider, model | For LLM calls |
-| redactions | How many PHI items were removed |
-| outcome | `ok` / `error` |
-| durationMs | |
+### 5.10 AuditLog (new)
 
+Insert only. A database trigger blocks every `UPDATE` and `DELETE` on this
+table. So not even a bug in our code can change the log.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| at | timestamptz | |
+| actorId | uuid | Empty for `system` |
+| actorRole | text | `patient` / `doctor` / `admin` / `system` |
+| action | text | e.g. `llm.session_analysis`, `alert.acknowledge`, `settings.threshold`, `plan.approve` |
+| targetType, targetId | text, uuid | What it was about |
+| provider, model | text | For LLM calls |
+| redactions | integer | How many PHI items were removed |
+| outcome | text | `ok` / `error` |
+| durationMs | integer | |
+
+Index: `at`.
 No PHI. No prompt text. No LLM answer text.
 
-### 5.9 Settings (new)
+### 5.11 Settings (new)
 
-One document.
+One row only (`id = 1`, kept by a check rule).
 
-| Field | Default |
-| --- | --- |
-| riskThreshold | 70 |
-| mediumFrom | 40 |
+| Column | Type | Default |
+| --- | --- | --- |
+| riskThreshold | integer | 70 |
+| mediumFrom | integer | 40 |
+| updatedAt | timestamptz | |
 
 ---
 
@@ -353,8 +515,10 @@ The question 9 rule is a constant in the code. It is not in Settings.
 - AES-256-GCM (a standard, strong cipher) from Node's built-in `crypto`.
 - The key comes from `DATA_ENCRYPTION_KEY` in `.env` (32 bytes, base64).
 - Saved form: `v1:<iv>:<tag>:<data>`. The `v1` lets us change keys later.
-- A Mongoose helper encrypts on save and decrypts on read
-  for the fields marked **enc**.
+- A Prisma client extension in `lib/db.js` encrypts on save and decrypts
+  on read, for the fields marked **enc**.
+- Supabase also encrypts its disks. Our field encryption is a second layer,
+  so a leaked database copy still hides the sensitive text.
 - Totals and dates stay plain, so we can sort and chart them.
 
 ### 7.4 PHI removal (`lib/redact.js`)
@@ -382,6 +546,7 @@ any PHI gets through (success measure SC-005).
 - `audit.write({ actorId, actorRole, action, ... })`.
 - Called for: every LLM call, every alert acknowledgement,
   every threshold change, every plan approval.
+- A database trigger stops any change or delete on the table (section 5.10).
 
 ### 7.7 Emails
 
@@ -395,7 +560,7 @@ any PHI gets through (success measure SC-005).
 ### 8.1 Booking with assessment
 
 ```
-Patient                api                         MongoDB
+Patient                api                         PostgreSQL
   | GET /care/assessments/current                    |
   |------------------->| find newest, validUntil > now
   |<-- none or valid --|
@@ -529,7 +694,7 @@ scheduler, every minute: find open alerts with nextActionAt <= now
 
 The scheduler updates each alert with a condition on the old `stage`.
 So one alert cannot be sent twice in the same minute.
-All timers are in MongoDB, so a restart loses nothing.
+All timers are in PostgreSQL, so a restart loses nothing.
 
 ### 8.7 Scheduler jobs (`scheduler/tasks/`)
 
@@ -578,7 +743,7 @@ Old routes keep their paths and answers.
 | `POST /auth/delete-all-seen-notifications` | Needs login. Uses the token's user |
 | `POST /auth/book-appointment` | Needs `assessmentId`. Loads the doctor from the database. Sets `startAt`, `endAt` |
 | `POST /doctor/updateAppointmentStatus` | Doctor only, own bookings only |
-| `GET /health` (new, no login) | Says if MongoDB and RabbitMQ are reachable |
+| `GET /health` (new, no login) | Says if the database and RabbitMQ are reachable |
 
 ### 9.2 New care routes (`/care`)
 
@@ -665,10 +830,9 @@ Charts in `PatientProgress` use simple SVG lines. No chart library.
 1. Measure first. `autocannon` runs against the busiest read routes:
    `getAllApprovedDoctors`, `getDoctorById`, `user-appointments`,
    `doctor-appointments`. We write down the p95 time.
-2. Add indexes:
-   - Booking `{ doctorId: 1, date: 1, time: 1 }` (availability check)
-   - Booking `{ userId: 1 }`, `{ status: 1, endAt: 1 }`
-   - Doctor `{ status: 1 }`, `{ userId: 1 }`
+2. Check the indexes. Section 5 already lists them, so most exist.
+   Run PostgreSQL's `EXPLAIN ANALYZE` (it shows how a query runs)
+   on the slow queries. Add an index only where the plan needs one.
 3. Cache in memory (`lib/cache.js`) for 60 seconds:
    approved doctors list, and doctor by id.
    Cleared when a doctor profile or status changes.
@@ -677,7 +841,10 @@ Charts in `PatientProgress` use simple SVG lines. No chart library.
 
 ---
 
-## 12. Running in production (no Docker, no AWS)
+## 12. Running in production (no Docker, nothing on AWS run by us)
+
+The database is Supabase (section 5.0). Everything else runs on our own
+server: the Node processes with PM2, RabbitMQ and nginx.
 
 ### 12.1 Processes with PM2
 
@@ -691,7 +858,7 @@ All settings live in `server/.env`. It is never committed.
 `server/.env.example` lists every key with a fake value.
 
 ```
-PORT, MONGO_URL, JWT_SECRET, DEV_MODE, FRONTEND_URL
+PORT, DATABASE_URL, DIRECT_URL, JWT_SECRET, DEV_MODE, FRONTEND_URL
 RABBITMQ_URL
 DATA_ENCRYPTION_KEY
 LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BAA_SIGNED
@@ -724,16 +891,21 @@ nginx sits in front. It sends traffic to one color: blue or green.
 
 1. Find the idle color.
 2. Put the new release in that color's folder. Run `npm ci`.
-3. Start or reload that color's `api` in PM2.
-4. Call its `/health` until it is fine. Give up after 60 seconds.
-5. Point nginx at the new color and reload nginx.
-6. Reload `worker`, `scheduler` and `scaler` from the new folder.
+3. Run `npx prisma migrate deploy` to apply new table changes.
+4. Start or reload that color's `api` in PM2.
+5. Call its `/health` until it is fine. Give up after 60 seconds.
+6. Point nginx at the new color and reload nginx.
+7. Reload `worker`, `scheduler` and `scaler` from the new folder.
    Queued jobs wait in RabbitMQ, so none are lost.
-7. Watch `/health` for 5 minutes.
-8. If it fails: point nginx back to the old color, reload the old
+8. Watch `/health` for 5 minutes.
+9. If it fails: point nginx back to the old color, reload the old
    worker and scheduler, and print what went wrong.
 
 The old color stays running until the next release, so rollback is instant.
+
+Blue and green share one database. So a migration must work with both the
+old and the new code. We add new columns first. We remove old columns only
+in a later release, when no running code uses them.
 nginx passes the WebSocket upgrade headers, so Socket.IO works.
 Open chats reconnect by themselves after a switch.
 
@@ -751,6 +923,8 @@ Open chats reconnect by themselves after a switch.
 
 Unit tests never call the real LLM or send real email.
 The LLM client can be swapped for a fake in tests.
+Unit tests need no database. API and regression checks use the
+development Supabase project, never production.
 
 ---
 
@@ -760,7 +934,11 @@ The LLM client can be swapped for a fake in tests.
 | --- | --- |
 | The LLM returns bad JSON | Check with `zod`. Retry. Then manual path. |
 | PHI slips through | Two-pass removal, test set, audit count. |
-| An alert is lost | Saved first. Timers in MongoDB. Admin backup. |
+| An alert is lost | Saved first. Timers in PostgreSQL. Admin backup. |
+| Supabase's public API exposes our tables | Data API off. RLS on every table with no policies. Keys never used. |
+| Supabase BAA | Supabase signs a HIPAA BAA only on a paid plan with its HIPAA add-on. Needed before real patient data. Not needed for development. |
+| Supabase runs on AWS | Accepted by the user on 2026-12-27. We manage nothing on AWS ourselves. |
+| Too many database connections | Processes use the Supabase pooler (`DATABASE_URL`). Each process keeps a small pool. |
 | Encryption key lost | Old data cannot be read. Keep a backup of the key outside the server. |
 | Time zone mistakes | Store UTC. Show local time in the browser. A full fix is out of scope. |
 | Two schedulers running | PM2 runs exactly one. Updates use conditions, so double runs do no harm. |

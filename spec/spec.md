@@ -1,7 +1,7 @@
 # Spec — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26
+Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase.
 Other files: `design.md` (how we build it), `tasks.md` (the steps)
 
 This file says **what** the app must do and **why**.
@@ -27,6 +27,8 @@ Change them only when the user agrees.
 - Old JavaScript pages stay. We add to them. We do not rewrite them.
 - New database fields are optional, or have a default.
   Old records must still load.
+- Old API answers keep their shape (for example `_id`, `doctorInfo`,
+  `unSeenNotifications`), so the old pages keep working on PostgreSQL.
 
 ## A2. Code decides. The LLM only drafts.
 
@@ -49,6 +51,8 @@ Change them only when the user agrees.
 - Emails and server logs never contain PHI.
   An email says "log in to see it", nothing more.
 - Every route checks the user's role. A user only sees their own data.
+- Only our server reaches the database. Supabase's automatic public API
+  is turned off, and every table has Row Level Security on as a second lock.
 
 ## A4. An alert can never fail silently
 
@@ -64,12 +68,16 @@ Change them only when the user agrees.
 
 ## A6. Technology limits
 
-- Backend stays Express + MongoDB (Mongoose). JavaScript, ES modules.
+- Backend stays Express. JavaScript, ES modules.
+- Database: PostgreSQL hosted on Supabase, used through Prisma.
+  Supabase is only the database. We do not use its login, storage or
+  real-time features. MongoDB is replaced (decided 2026-12-27).
 - Background work uses RabbitMQ and a separate worker process.
 - Real-time messages use Socket.IO.
 - New screens use React with TypeScript. Old pages stay JavaScript.
-- Not allowed: Docker, AWS (including ECS and Parameter Store),
-  Terraform, FastAPI, PostgreSQL.
+- Not allowed: Docker, Terraform, FastAPI.
+- We never run or manage anything on AWS ourselves (no ECS, no Parameter
+  Store). Supabase hosts its databases on AWS. The user accepted this.
 - Ignore Vercel limits. The server runs all the time.
 
 ## A7. How we work
