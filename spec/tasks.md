@@ -70,7 +70,7 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 - Needs: T01
 - Before: the user creates a Supabase project for development and tests,
-  and puts `DATABASE_URL` and `DIRECT_URL` in `server/.env`.
+  and puts its session pooler URL in `server/.env` as `DATABASE_URL`.
 - Do:
   - Add Prisma to `server/`. Check the current Prisma docs for the setup
     it recommends with Supabase.
@@ -80,10 +80,12 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
     migration. The user turns off the Data API in the Supabase settings.
   - `lib/db.js` (one shared Prisma client) and `lib/legacyShape.js`
     (old answer shape: `_id`, `doctorInfo`, `userInfo`, notification arrays).
-  - Rewrite the three controllers and `authMiddleware` to use Prisma.
-    Same routes, same answers.
+  - Rewrite the three controllers to use Prisma. Same routes, same answers.
+    (`authMiddleware` needs no change. It only reads the login token.)
+  - Booking loads the doctor from the database (moved here from T03,
+    because the new booking table needs the real doctor id).
   - Health checks the database with a simple query.
-  - `.env` keys: `DATABASE_URL` and `DIRECT_URL` replace `MONGO_URL`.
+  - `.env` key: `DATABASE_URL` replaces `MONGO_URL`.
   - Remove `mongoose`, the old `Models/` files and `database/db.js`.
   - Unit tests for `legacyShape.js`.
 - Check:
@@ -106,7 +108,6 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - The two notification routes need a login.
     Update `client/src/api/api.js` to send the token for them.
   - `updateAppointmentStatus`: doctor only, own bookings only.
-  - Booking loads the doctor from the database to send the notification.
 - Check:
   - A patient token on `/admin/getAllUser` gets 403.
   - A doctor cannot change another doctor's booking (403).

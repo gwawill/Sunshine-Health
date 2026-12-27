@@ -2,3 +2,6 @@
 
 .env
 .vercel
+
+# Prisma client, made by "npm run db:generate"
+/generated

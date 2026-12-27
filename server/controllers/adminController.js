@@ -1,15 +1,17 @@
-import DoctorModel from "../Models/DoctorModel.js";
-import UserModel from "../Models/UserModel.js";
+import prisma from "../lib/db.js";
+import { legacyUser, legacyDoctor } from "../lib/legacyShape.js";
 
 //************* GET ALL USER **********/
 export const getAllUser = async (req, res, next) => {
   try {
-    const users = await UserModel.find({}, { password: 0 }); //Hide password field
+    const users = await prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+    });
 
-    //Success res
+    //Success res (legacyUser hides the password)
     return res.status(200).json({
       success: true,
-      data: users,
+      data: users.map((user) => legacyUser(user)),
     });
   } catch (err) {
     return res.status(500).json({
@@ -23,12 +25,14 @@ export const getAllUser = async (req, res, next) => {
 //**************** GET ALL DOCTORS *************/
 export const getAllDoctor = async (req, res, next) => {
   try {
-    const doctors = await DoctorModel.find({});
+    const doctors = await prisma.doctor.findMany({
+      orderBy: { createdAt: "asc" },
+    });
 
     //Success Res
     return res.status(200).json({
       success: true,
-      data: doctors,
+      data: doctors.map(legacyDoctor),
     });
   } catch (err) {
     return res.status(500).json({
@@ -44,7 +48,7 @@ export const changeAccountStatus = async (req, res) => {
   try {
     const { doctorId, status } = req.body;
 
-    const doctor = await DoctorModel.findByIdAndUpdate(doctorId, { status });
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId } });
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -52,30 +56,31 @@ export const changeAccountStatus = async (req, res) => {
       });
     }
 
-    const user = await UserModel.findOne({ _id: doctor.userId });
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found.",
-      });
-    }
-
-    const unSeenNotifications = user.unSeenNotifications;
-
-    //Push notification
-    unSeenNotifications.push({
-      type: "doctor-account-request-updated",
-      message: `Your doctor account request has ${status}.`,
-      onclickPath: "/notifications",
-    });
-    user.isDoctor = status === "approved" ? true : false;
-    user.save();
+    //Save the status, the user's doctor flag and the notification together
+    const [updatedDoctor] = await prisma.$transaction([
+      prisma.doctor.update({
+        where: { id: doctor.id },
+        data: { status },
+      }),
+      prisma.user.update({
+        where: { id: doctor.userId },
+        data: { isDoctor: status === "approved" },
+      }),
+      prisma.notification.create({
+        data: {
+          userId: doctor.userId,
+          type: "doctor-account-request-updated",
+          message: `Your doctor account request has ${status}.`,
+          onClickPath: "/notifications",
+        },
+      }),
+    ]);
 
     //Success res
     return res.status(201).json({
       success: true,
       message: "Account status updated!",
-      data: doctor,
+      data: legacyDoctor(updatedDoctor),
     });
   } catch (err) {
     return res.status(500).json({

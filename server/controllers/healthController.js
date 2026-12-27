@@ -1,23 +1,21 @@
-import mongoose from "mongoose";
-import connectDB from "../database/db.js";
+import prisma from "../lib/db.js";
 
-// How long we wait for MongoDB before we call it "down".
+// How long we wait for the database before we call it "down".
 const DB_CHECK_TIMEOUT_MS = 3000;
 
-// Tries to reach MongoDB. Returns "up" or "down".
-const checkMongo = async () => {
+// Runs a tiny query. Returns "up" or "down".
+const checkDatabase = async () => {
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(
-      () => reject(new Error("MongoDB check timed out")),
+      () => reject(new Error("Database check timed out")),
       DB_CHECK_TIMEOUT_MS
     );
   });
 
   try {
-    await Promise.race([connectDB(), timeout]);
-    // readyState 1 means "connected".
-    return mongoose.connection.readyState === 1 ? "up" : "down";
+    await Promise.race([prisma.$queryRaw`SELECT 1`, timeout]);
+    return "up";
   } catch (err) {
     return "down";
   } finally {
@@ -29,13 +27,13 @@ const checkMongo = async () => {
 // Used by people and by the release script to see if the server is fine.
 // It gives no private details, only "up" or "down".
 export const getHealth = async (req, res) => {
-  const mongo = await checkMongo();
-  const ok = mongo === "up";
+  const database = await checkDatabase();
+  const ok = database === "up";
 
   return res.status(ok ? 200 : 503).json({
     success: ok,
     status: ok ? "ok" : "degraded",
-    mongo,
+    database,
     uptimeSeconds: Math.round(process.uptime()),
   });
 };

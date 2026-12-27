@@ -1,10 +1,62 @@
-import UserModel from "../Models/UserModel.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import DoctorModel from "../Models/DoctorModel.js";
-import BookingModel from "../Models/BookingModel.js";
 import moment from "moment";
+import validator from "validator";
+import prisma from "../lib/db.js";
+import {
+  legacyUser,
+  legacyDoctor,
+  legacyBooking,
+} from "../lib/legacyShape.js";
 
+// Fields a doctor fills in when applying. Only these are saved.
+const DOCTOR_FIELDS = [
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "website",
+  "address",
+  "department",
+  "specialization",
+  "experience",
+  "feePerConsultation",
+  "timings",
+];
+
+// Turns the form values into database values.
+// Returns null if a field is missing.
+const readDoctorForm = (body) => {
+  for (const field of DOCTOR_FIELDS) {
+    if (body[field] === undefined || body[field] === null || body[field] === "") {
+      return null;
+    }
+  }
+  const fee = Number(body.feePerConsultation);
+  if (!Number.isFinite(fee)) return null;
+  return {
+    firstName: String(body.firstName),
+    lastName: String(body.lastName),
+    phoneNumber: String(body.phoneNumber),
+    website: String(body.website),
+    address: String(body.address),
+    department: String(body.department),
+    specialization: String(body.specialization),
+    experience: String(body.experience),
+    feePerConsultation: Math.round(fee),
+    timings: Array.isArray(body.timings) ? body.timings.map(String) : [],
+  };
+};
+
+// Loads a user with notifications, in the old shape.
+const loadLegacyUser = async (userId) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { notifications: true },
+  });
+  return user ? legacyUser(user, user.notifications) : null;
+};
+
+//*************** USER REGISTER **********/
 export const register = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
@@ -13,6 +65,12 @@ export const register = async (req, res, next) => {
     if (!name || !email || !password) {
       return res.status(422).json({
         message: "Please provide all fields!",
+        success: false,
+      });
+    }
+    if (!validator.isEmail(String(email))) {
+      return res.status(422).json({
+        message: "Please provide a valid email!",
         success: false,
       });
     }
@@ -25,7 +83,7 @@ export const register = async (req, res, next) => {
     }
 
     //Check existing user
-    const existingUser = await UserModel.findOne({ email });
+    const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return res.status(400).json({
         message: "User Already Exists!",
@@ -35,14 +93,14 @@ export const register = async (req, res, next) => {
 
     //Hash Password
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(req.body.password, salt);
-    req.body.password = hashedPassword;
+    const hashedPassword = await bcrypt.hash(password, salt);
 
-    //Register user
-    const user = new UserModel(req.body);
-    await user.save();
+    //Register user. Only these three fields come from the form.
+    const user = await prisma.user.create({
+      data: { name, email, password: hashedPassword },
+    });
     return res.status(201).json({
-      user,
+      user: legacyUser(user),
       success: true,
     });
   } catch (err) {
@@ -76,7 +134,7 @@ export const login = async (req, res, next) => {
     }
 
     //Check user is exist or not
-    const getUser = await UserModel.findOne({ email });
+    const getUser = await prisma.user.findUnique({ where: { email } });
     if (!getUser) {
       return res.status(404).json({
         message: "Invalid Credentials!",
@@ -94,7 +152,7 @@ export const login = async (req, res, next) => {
     }
 
     //Generate token
-    const token = jwt.sign({ id: getUser._id }, process.env.JWT_SECRET, {
+    const token = jwt.sign({ id: getUser.id }, process.env.JWT_SECRET, {
       expiresIn: "1d",
     });
 
@@ -115,9 +173,7 @@ export const login = async (req, res, next) => {
 //********* GET USER INFO (FOR PROTECTED ROUTES) ******/
 export const getUserInfo = async (req, res, next) => {
   try {
-    //Get user
-    const user = await UserModel.findOne({ _id: req.body.userId });
-    user.password = undefined;
+    const user = await loadLegacyUser(req.body.userId);
     if (!user) {
       return res.status(404).json({
         message: "User doesn't exists!",
@@ -142,25 +198,48 @@ export const getUserInfo = async (req, res, next) => {
 //************* APPLY DOCTOR ACCOUNT **************/
 export const applyDoctor = async (req, res, next) => {
   try {
+    const data = readDoctorForm(req.body);
+    if (!data) {
+      return res.status(422).json({
+        message: "Please provide all fields!",
+        success: false,
+      });
+    }
+
+    //One doctor application per user
+    const userId = req.body.userId;
+    const existing = await prisma.doctor.findUnique({ where: { userId } });
+    if (existing) {
+      return res.status(400).json({
+        message: "You have already applied for a doctor account!",
+        success: false,
+      });
+    }
+
     //Add doctor
-    const newDoctor = new DoctorModel(req.body);
-    await newDoctor.save();
-
-    //Get user (Admin)
-    const getAdmin = await UserModel.findOne({ isAdmin: true });
-
-    //Push notification to admin
-    const unSeenNotifications = getAdmin.unSeenNotifications;
-    unSeenNotifications.push({
-      type: "new-doctor-request",
-      message: `${newDoctor.firstName} ${newDoctor.lastName} has applied for a doctor account!`,
-      data: {
-        doctorId: newDoctor._id,
-        name: newDoctor.firstName + " " + newDoctor.lastName,
-      },
-      onClickPath: "/admin/doctors",
+    const newDoctor = await prisma.doctor.create({
+      data: { ...data, userId },
     });
-    await UserModel.findByIdAndUpdate(getAdmin._id, { unSeenNotifications });
+
+    //Push notification to every admin
+    const admins = await prisma.user.findMany({
+      where: { isAdmin: true },
+      select: { id: true },
+    });
+    if (admins.length > 0) {
+      await prisma.notification.createMany({
+        data: admins.map((admin) => ({
+          userId: admin.id,
+          type: "new-doctor-request",
+          message: `${newDoctor.firstName} ${newDoctor.lastName} has applied for a doctor account!`,
+          data: {
+            doctorId: newDoctor.id,
+            name: newDoctor.firstName + " " + newDoctor.lastName,
+          },
+          onClickPath: "/admin/doctors",
+        })),
+      });
+    }
 
     //Response
     return res.status(201).json({
@@ -179,18 +258,13 @@ export const applyDoctor = async (req, res, next) => {
 //************ MARK ALL NOTIFICATIONS AS SEEN *******************/
 export const markAllNotificationsAsSeen = async (req, res, next) => {
   try {
-    const user = await UserModel.findOne({ _id: req.body.userId });
-    const unSeenNotifications = user.unSeenNotifications;
+    const userId = req.body.userId;
+    await prisma.notification.updateMany({
+      where: { userId, seen: false },
+      data: { seen: true },
+    });
 
-    //Append unSeenNotifications to seenNotifications array
-    user.seenNotifications.push(...unSeenNotifications);
-
-    //Clear unSeenNotifications array
-    user.unSeenNotifications = [];
-
-    //Save the Updated user
-    const updatedUser = await user.save();
-    updatedUser.password = undefined; //Password hide
+    const updatedUser = await loadLegacyUser(userId);
     return res.status(200).json({
       success: true,
       message: "All notifications marked as seen!",
@@ -208,15 +282,12 @@ export const markAllNotificationsAsSeen = async (req, res, next) => {
 //************ DELETE ALL SEEN NOTIFICATIONS *******************/
 export const deleteAllSeenNotifications = async (req, res, next) => {
   try {
-    const user = await UserModel.findOne({ _id: req.body.userId });
+    const userId = req.body.userId;
+    await prisma.notification.deleteMany({
+      where: { userId, seen: true },
+    });
 
-    //Clear the seenNotifications array
-    user.seenNotifications = [];
-
-    //Save the updated user
-    const updatedUser = await user.save();
-    updatedUser.password = undefined;
-
+    const updatedUser = await loadLegacyUser(userId);
     return res.status(200).json({
       success: true,
       message: "All seen notifications deleted!",
@@ -234,19 +305,16 @@ export const deleteAllSeenNotifications = async (req, res, next) => {
 //************** GET ALL APPROVED DOCTORS ***********/
 export const getAllApprovedDoctors = async (req, res) => {
   try {
-    const doctors = await DoctorModel.find({ status: "approved" });
-    if (!doctors) {
-      return res.status(404).json({
-        success: false,
-        message: "Doctor not found.",
-      });
-    }
+    const doctors = await prisma.doctor.findMany({
+      where: { status: "approved" },
+      orderBy: { createdAt: "asc" },
+    });
 
     //success res
     return res.status(200).json({
       success: true,
       message: "Doctor list fetched successfully!",
-      data: doctors,
+      data: doctors.map(legacyDoctor),
     });
   } catch (err) {
     return res.status(500).json({
@@ -260,9 +328,7 @@ export const getAllApprovedDoctors = async (req, res) => {
 //************** BOOK APPOINTMENTS ***********/
 export const bookingAppointment = async (req, res) => {
   try {
-    //Get data
-    let { doctorId, userId, doctorInfo, userInfo, date, time, status } =
-      req.body;
+    let { doctorId, date, time } = req.body;
     if (!date || !time) {
       return res.status(422).json({
         success: false,
@@ -270,31 +336,42 @@ export const bookingAppointment = async (req, res) => {
       });
     }
 
-    //Change date and time to ISO String (Used for convert date object to string obj) for check availability
+    //Load the doctor and the patient from the database
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId } });
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+    const patient = await prisma.user.findUnique({
+      where: { id: req.body.userId },
+    });
+
+    //Change date and time to ISO String (same format as before) for check availability
     date = moment(date, "DD-MM-YYYY").toISOString();
     time = moment(time, "HH:mm").toISOString();
-    status = "pending";
 
-    //Add bookings
-    const newBookings = new BookingModel({
-      doctorId,
-      userId,
-      doctorInfo,
-      userInfo,
-      date,
-      time,
-      status,
+    //Add booking
+    await prisma.booking.create({
+      data: {
+        userId: req.body.userId,
+        doctorId: doctor.id,
+        date,
+        time,
+        status: "pending",
+      },
     });
-    await newBookings.save();
 
-    //Push notification to user
-    const user = await UserModel.findOne({ _id: req.body.doctorInfo.userId });
-    user.unSeenNotifications.push({
-      type: "New-Booking-Request",
-      message: `A new appointment booking request from ${req.body.userInfo.name}`,
-      onClickPath: "/user/appointments",
+    //Push notification to the doctor
+    await prisma.notification.create({
+      data: {
+        userId: doctor.userId,
+        type: "New-Booking-Request",
+        message: `A new appointment booking request from ${patient?.name}`,
+        onClickPath: "/user/appointments",
+      },
     });
-    await user.save();
 
     return res.status(200).json({
       success: true,
@@ -318,16 +395,16 @@ export const bookingAvailability = async (req, res) => {
     const fromTime = moment(isoTime).subtract(1, "hours").toISOString();
     const toTime = moment(isoTime).add(1, "hours").toISOString();
 
-    const bookings = await BookingModel.find({
-      doctorId,
-      date: isoDate,
-      time: {
-        $gte: fromTime,
-        $lte: toTime,
+    //ISO strings sort like times, so text comparison works here
+    const count = await prisma.booking.count({
+      where: {
+        doctorId,
+        date: isoDate,
+        time: { gte: fromTime, lte: toTime },
       },
     });
 
-    if (bookings.length > 0) {
+    if (count > 0) {
       return res.status(200).json({
         success: false,
         message: "Appointment not available at this time",
@@ -350,21 +427,17 @@ export const bookingAvailability = async (req, res) => {
 //************** GET USER APPOINTMENTS ***********/
 export const userAppointments = async (req, res) => {
   try {
-    const appointments = await BookingModel.find({ userId: req.body.userId })
-      .populate("userInfo")
-      .populate("doctorInfo");
-    if (!appointments) {
-      return res.status(404).json({
-        success: false,
-        message: "No appointments found!",
-      });
-    }
+    const appointments = await prisma.booking.findMany({
+      where: { userId: req.body.userId },
+      include: { doctor: true, user: true },
+      orderBy: { createdAt: "asc" },
+    });
 
     //Success res
     return res.status(200).json({
       success: true,
       message: "User Appointments Fetched Successfully!",
-      data: appointments,
+      data: appointments.map(legacyBooking),
     });
   } catch (err) {
     return res.status(500).json({

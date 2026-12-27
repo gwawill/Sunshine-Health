@@ -178,9 +178,19 @@ A hosted RabbitMQ service also works. No Docker.
   - The tables are written in `server/prisma/schema.prisma`.
   - Table changes are Prisma migrations in `server/prisma/migrations/`.
     They are committed with the code.
-- Two connection strings in `.env`:
-  - `DATABASE_URL`: the Supabase connection pooler. The running processes use it.
-  - `DIRECT_URL`: the direct connection. Only `prisma migrate` uses it.
+- One connection string in `.env`: `DATABASE_URL`, the Supabase
+  session pooler (port 5432). The running processes and `prisma migrate`
+  both use it. Prisma 7 has no separate `directUrl` any more, and the
+  session pooler works for migrations (checked in T02).
+- Prisma 7 notes (checked in T02):
+  - The URL lives in `server/prisma.config.mjs`, not in the schema.
+  - The client is generated into `server/generated/` as TypeScript files.
+    Node 24 runs them directly, so the server stays plain JavaScript.
+    The folder is not committed. `npm install` makes it again.
+  - The client needs the `pg` driver adapter (`@prisma/adapter-pg`).
+- The link to the database is always encrypted. If `DATABASE_CA_CERT`
+  points to Supabase's certificate, the server also checks the database's
+  identity. Production must set it.
 - Lock-down (spec rule A3):
   - Turn off the Supabase Data API (its automatic public REST API)
     in the project settings.
@@ -858,7 +868,7 @@ All settings live in `server/.env`. It is never committed.
 `server/.env.example` lists every key with a fake value.
 
 ```
-PORT, DATABASE_URL, DIRECT_URL, JWT_SECRET, DEV_MODE, FRONTEND_URL
+PORT, DATABASE_URL, DATABASE_CA_CERT, JWT_SECRET, DEV_MODE, FRONTEND_URL
 RABBITMQ_URL
 DATA_ENCRYPTION_KEY
 LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BAA_SIGNED

@@ -1,11 +1,43 @@
-import BookingModel from "../Models/BookingModel.js";
-import DoctorModel from "../Models/DoctorModel.js";
-import UserModel from "../Models/UserModel.js";
+import prisma from "../lib/db.js";
+import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
 
-//************** GET DOCTOT INFO ***********/
+// Profile fields a doctor may change. Anything else in the form is ignored.
+const PROFILE_FIELDS = [
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "website",
+  "address",
+  "department",
+  "specialization",
+  "experience",
+  "feePerConsultation",
+  "timings",
+];
+
+// Picks the allowed fields that were sent, as database values.
+const readProfileUpdate = (body) => {
+  const data = {};
+  for (const field of PROFILE_FIELDS) {
+    if (body[field] === undefined || body[field] === null) continue;
+    if (field === "feePerConsultation") {
+      const fee = Number(body[field]);
+      if (Number.isFinite(fee)) data[field] = Math.round(fee);
+    } else if (field === "timings") {
+      if (Array.isArray(body[field])) data[field] = body[field].map(String);
+    } else {
+      data[field] = String(body[field]);
+    }
+  }
+  return data;
+};
+
+//************** GET DOCTOR INFO ***********/
 export const getDoctorInfo = async (req, res) => {
   try {
-    const doctor = await DoctorModel.findOne({ userId: req.body.userId });
+    const doctor = await prisma.doctor.findUnique({
+      where: { userId: req.body.userId },
+    });
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -16,7 +48,7 @@ export const getDoctorInfo = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Doctor data fetched successfully!",
-      data: doctor,
+      data: legacyDoctor(doctor),
     });
   } catch (err) {
     return res.status(500).json({
@@ -27,28 +59,30 @@ export const getDoctorInfo = async (req, res) => {
   }
 };
 
-//************** UPDATE DOCTOT PROFILE ***********/
+//************** UPDATE DOCTOR PROFILE ***********/
 export const updateDoctorProfile = async (req, res) => {
   try {
-    const doctor = await DoctorModel.findOneAndUpdate(
-      {
-        userId: req.body.userId,
-      },
-      req.body
-    );
+    const existing = await prisma.doctor.findUnique({
+      where: { userId: req.body.userId },
+    });
     //Validation
-    if (!doctor) {
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: "Doctor not found.",
       });
     }
 
+    const doctor = await prisma.doctor.update({
+      where: { id: existing.id },
+      data: readProfileUpdate(req.body),
+    });
+
     //Success res
     return res.status(201).json({
       success: true,
       message: "Doctor Profile Updated!",
-      data: doctor,
+      data: legacyDoctor(doctor),
     });
   } catch (err) {
     return res.status(500).json({
@@ -62,7 +96,9 @@ export const updateDoctorProfile = async (req, res) => {
 //************** GET DOCTOR BY ID *************/
 export const getDoctorById = async (req, res) => {
   try {
-    const doctor = await DoctorModel.findOne({ _id: req.body.doctorId });
+    const doctor = await prisma.doctor.findUnique({
+      where: { id: req.body.doctorId },
+    });
     //Validation
     if (!doctor) {
       return res.status(404).json({
@@ -75,7 +111,7 @@ export const getDoctorById = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Doctor get by id successfully!",
-      data: doctor,
+      data: legacyDoctor(doctor),
     });
   } catch (err) {
     return res.status(500).json({
@@ -90,7 +126,9 @@ export const getDoctorById = async (req, res) => {
 export const getDoctorAppointments = async (req, res) => {
   try {
     //Get doctor
-    const doctor = await DoctorModel.findOne({ userId: req.body.userId });
+    const doctor = await prisma.doctor.findUnique({
+      where: { userId: req.body.userId },
+    });
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -99,12 +137,12 @@ export const getDoctorAppointments = async (req, res) => {
     }
 
     //Get appointments
-    const doctorAppointments = await BookingModel.find({
-      doctorId: doctor._id,
-    })
-      .populate("doctorInfo")
-      .populate("userInfo");
-    if (!doctorAppointments || doctorAppointments.length === 0) {
+    const doctorAppointments = await prisma.booking.findMany({
+      where: { doctorId: doctor.id },
+      include: { doctor: true, user: true },
+      orderBy: { createdAt: "asc" },
+    });
+    if (doctorAppointments.length === 0) {
       return res.status(404).json({
         success: false,
         message: "No appointments found!",
@@ -115,7 +153,7 @@ export const getDoctorAppointments = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Doctor Appointments Fetched Successfully!",
-      data: doctorAppointments,
+      data: doctorAppointments.map(legacyBooking),
     });
   } catch (err) {
     return res.status(500).json({
@@ -130,25 +168,30 @@ export const getDoctorAppointments = async (req, res) => {
 export const updateAppointmentStatus = async (req, res) => {
   try {
     const { appointmentsId, status } = req.body;
-    const appointments = await BookingModel.findByIdAndUpdate(appointmentsId, {
-      status,
+    const appointment = await prisma.booking.findUnique({
+      where: { id: appointmentsId },
     });
-    if (!appointments) {
+    if (!appointment) {
       return res.status(404).json({
         success: false,
         message: "Appointment not found",
       });
     }
 
-    //Push Notification to user (appointment approved ya reject)
-    const user = await UserModel.findOne({ _id: appointments.userId });
-    const unSeenNotifications = user.unSeenNotifications;
-    unSeenNotifications.push({
-      type: "status-updated",
-      message: `Your Appointment has been ${status}`,
-      onClickPath: "doctor-appointments",
+    await prisma.booking.update({
+      where: { id: appointment.id },
+      data: { status },
     });
-    await user.save();
+
+    //Push Notification to the patient (appointment approved or rejected)
+    await prisma.notification.create({
+      data: {
+        userId: appointment.userId,
+        type: "status-updated",
+        message: `Your Appointment has been ${status}`,
+        onClickPath: "doctor-appointments",
+      },
+    });
 
     //Success
     return res.status(200).json({

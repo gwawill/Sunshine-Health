@@ -1,0 +1,91 @@
+// Database tables for Sunshine Health.
+// The database is PostgreSQL on Supabase. See spec/design.md section 5.
+// The connection string is in prisma.config.mjs, not here (Prisma 7).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  // Node runs the generated TypeScript files directly,
+  // so imports inside them must end in ".ts".
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// A person who can log in: patient, doctor or admin.
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  email         String         @unique
+  password      String
+  isDoctor      Boolean        @default(false)
+  isAdmin       Boolean        @default(false)
+  createdAt     DateTime       @default(now()) @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @db.Timestamptz
+  doctor        Doctor?
+  bookings      Booking[]
+  notifications Notification[]
+}
+
+// A doctor application and profile. One per user.
+model Doctor {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @unique @db.Uuid
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName          String
+  lastName           String
+  // Text, so leading zeros are kept.
+  phoneNumber        String
+  website            String
+  address            String
+  department         String
+  specialization     String
+  experience         String
+  feePerConsultation Int
+  // For example ["09:00", "17:00"].
+  timings            String[]
+  // pending / approved / rejected
+  status             String    @default("pending")
+  createdAt          DateTime  @default(now()) @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @db.Timestamptz
+  bookings           Booking[]
+
+  @@index([status])
+}
+
+// An appointment request from a patient to a doctor.
+model Booking {
+  id        String   @id @default(uuid()) @db.Uuid
+  // The patient.
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  doctorId  String   @db.Uuid
+  doctor    Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  // Same text format as before (ISO strings).
+  date      String
+  time      String
+  // pending / approved / rejected
+  status    String   @default("pending")
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([doctorId, date, time])
+  @@index([userId])
+}
+
+// An in-app notification. Replaces the two arrays on the old user record.
+model Notification {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String
+  message     String
+  data        Json?
+  onClickPath String?
+  seen        Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  @@index([userId, seen])
+}
