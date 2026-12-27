@@ -5,7 +5,9 @@
 //     and the risk "right/wrong" mark),
 //   - the old current plan becomes "replaced",
 //   - a new plan version is saved as "approved", with its tasks,
-//   - the patient is told "Your care plan is ready".
+//   - the patient is told "Your care plan is ready",
+//   - any open high-risk alert about this chat is acknowledged: the
+//     doctor's review counts as seeing it (spec story 6, item 5).
 // All of it happens together, or none of it (one transaction).
 
 import { z } from "zod";
@@ -102,7 +104,7 @@ export const currentPlanOf = async (db, patientId) => {
 
 // Saves an approved review. Everything happens in one transaction.
 // Returns { plan } or throws ReviewError (409 if it was already reviewed).
-export const approveReview = async ({ db, analysis, doctorId, review, clock = () => new Date() }) => {
+export const approveReview = async ({ db, analysis, doctorId, doctorUserId, review, clock = () => new Date() }) => {
   const now = clock();
   return db.$transaction(async (tx) => {
     // Only once: a second approve finds it no longer ready/failed.
@@ -153,6 +155,17 @@ export const approveReview = async ({ db, analysis, doctorId, review, clock = ()
         onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
       },
     });
-    return { plan };
+    // The review counts as acknowledging this chat's open alerts.
+    const open = await tx.alert.findMany({
+      where: { refId: analysis.id, status: "open" },
+      select: { id: true },
+    });
+    if (open.length > 0) {
+      await tx.alert.updateMany({
+        where: { id: { in: open.map((a) => a.id) }, status: "open" },
+        data: { status: "acknowledged", acknowledgedById: doctorUserId, acknowledgedAt: now },
+      });
+    }
+    return { plan, acknowledgedAlertIds: open.map((a) => a.id) };
   });
 };

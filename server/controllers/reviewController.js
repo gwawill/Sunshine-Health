@@ -141,7 +141,7 @@ export const approveAnalysis = async (req, res) => {
     }
 
     const review = checkReview(req.body, analysis);
-    const { plan } = await approveReview({ db: prisma, analysis, doctorId, review });
+    const { plan, acknowledgedAlertIds } = await approveReview({ db: prisma, analysis, doctorId, doctorUserId: req.userId, review });
     await writeAudit({
       actorId: req.userId,
       actorRole: "doctor",
@@ -149,6 +149,9 @@ export const approveAnalysis = async (req, res) => {
       targetType: "TreatmentPlan",
       targetId: plan.id,
     });
+    for (const alertId of acknowledgedAlertIds) {
+      await writeAudit({ actorId: req.userId, actorRole: "doctor", action: "alert.acknowledge", targetType: "Alert", targetId: alertId });
+    }
 
     return res.status(201).json({
       success: true,

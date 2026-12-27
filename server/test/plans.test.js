@@ -65,8 +65,8 @@ test("a plan with medication is refused", () => {
 });
 
 // ---- approve: one transaction with a fake database ----
-const fakeDb = ({ status = "ready", existingPlans = [] } = {}) => {
-  const state = { analysis: { id: "a1", status }, plans: existingPlans.map((p) => ({ ...p })), tasks: [], notifications: [] };
+const fakeDb = ({ status = "ready", existingPlans = [], alerts = [] } = {}) => {
+  const state = { analysis: { id: "a1", status }, plans: existingPlans.map((p) => ({ ...p })), tasks: [], notifications: [], alerts: alerts.map((a) => ({ ...a })) };
   const tx = {
     sessionAnalysis: {
       updateMany: async ({ where, data }) => {
@@ -86,6 +86,10 @@ const fakeDb = ({ status = "ready", existingPlans = [] } = {}) => {
     },
     planTask: { createMany: async ({ data }) => state.tasks.push(...data) },
     notification: { create: async ({ data }) => state.notifications.push(data) },
+    alert: {
+      findMany: async ({ where }) => state.alerts.filter((a) => a.refId === where.refId && a.status === where.status).map((a) => ({ id: a.id })),
+      updateMany: async ({ where, data }) => { let count = 0; for (const a of state.alerts) if (where.id.in.includes(a.id) && a.status === where.status) { Object.assign(a, data); count++; } return { count }; },
+    },
   };
   return { state, db: { $transaction: (fn) => fn(tx) } };
 };
@@ -117,4 +121,18 @@ test("approving twice is refused, and nothing is saved twice", async () => {
   await assert.rejects(() => approveReview({ db, analysis: ANALYSIS, doctorId: "d1", review: REVIEW }), (err) => err.status === 409);
   assert.equal(state.plans.length, 0);
   assert.equal(state.notifications.length, 0);
+});
+
+test("approving the review closes this chat's open alert, and only that one", async () => {
+  const { state, db } = fakeDb({ alerts: [
+    { id: "al-1", refId: "a1", status: "open" },
+    { id: "al-2", refId: "other", status: "open" },
+  ] });
+  const out = await approveReview({ db, analysis: ANALYSIS, doctorId: "d1", doctorUserId: "u-doc", review: REVIEW, clock: () => NOW });
+  assert.deepEqual(out.acknowledgedAlertIds, ["al-1"]);
+  const [mine, other] = state.alerts;
+  assert.equal(mine.status, "acknowledged");
+  assert.equal(mine.acknowledgedById, "u-doc");
+  assert.equal(mine.acknowledgedAt, NOW);
+  assert.equal(other.status, "open");
 });

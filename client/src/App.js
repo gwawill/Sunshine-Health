@@ -20,6 +20,7 @@ import UserProfile from "./Pages/UserProfile";
 import ChatRoom from "./Pages/ChatRoom";
 import ReviewList from "./Pages/doctor/ReviewList";
 import ReviewPage from "./Pages/doctor/ReviewPage";
+import AlertList from "./Pages/AlertList";
 
 function App() {
   return (
@@ -97,6 +98,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Appointments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/alerts"
+          element={
+            <ProtectedRoute>
+              <AlertList />
             </ProtectedRoute>
           }
         />

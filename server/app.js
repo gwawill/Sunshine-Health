@@ -7,6 +7,7 @@ import adminRoutes from "./routes/adminRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import careRoutes from "./routes/careRoutes.js";
+import alertRoutes from "./routes/alertRoutes.js";
 
 // DOTENV CONFIGURATION
 dotenv.config();
@@ -29,5 +30,6 @@ app.use("/api/v1/auth", userRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/doctor", doctorRoutes);
 app.use("/api/v1/care", careRoutes);
+app.use("/api/v1/alerts", alertRoutes);
 
 export default app;

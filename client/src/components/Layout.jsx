@@ -69,6 +69,11 @@ const Layout = ({ children }) => {
       icon: "ri-user-star-line",
     },
     {
+      name: "Alerts",
+      path: "/alerts",
+      icon: "ri-alarm-warning-line",
+    },
+    {
       name: "Profile",
       path: "/profile",
       icon: "ri-profile-line",
@@ -90,6 +95,11 @@ const Layout = ({ children }) => {
       name: "Reviews",
       path: "/doctor/reviews",
       icon: "ri-file-list-3-line",
+    },
+    {
+      name: "Alerts",
+      path: "/alerts",
+      icon: "ri-alarm-warning-line",
     },
     {
       name: "Profile",

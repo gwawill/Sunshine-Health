@@ -14,6 +14,8 @@ export const JOBS = Object.freeze({
   // The AI summary after a chat (T13). Payload: { analysisId }.
   // 3 tries, 30 seconds apart (design 8.4).
   "analysis.session": { attempts: 3, retryDelayMs: 30000 },
+  // One email (T15). Payload: { userId, template }. 5 tries, a minute apart.
+  "email.send": { attempts: 5, retryDelayMs: 60000 },
 });
 
 export const jobSettings = (name) => {
@@ -23,12 +25,22 @@ export const jobSettings = (name) => {
 };
 
 // The three queues behind one job type.
-export const queueNames = (name) => ({
-  main: name,
+// QUEUE_PREFIX (optional) keeps separate runs apart on one RabbitMQ server.
+// For example tests use "test." so their jobs never reach a normal worker.
+export const queuePrefix = (env = process.env) => {
+  const prefix = env.QUEUE_PREFIX ?? "";
+  if (!/^[a-z0-9.-]*$/.test(prefix)) {
+    throw new Error("QUEUE_PREFIX may only hold small letters, numbers, dots and dashes.");
+  }
+  return prefix;
+};
+
+export const queueNames = (name, prefix = queuePrefix()) => ({
+  main: `${prefix}${name}`,
   // A job waits here before its next try. When its time is up,
   // RabbitMQ sends it back to the main queue by itself.
-  wait: `${name}.wait`,
-  failed: `${name}.failed`,
+  wait: `${prefix}${name}.wait`,
+  failed: `${prefix}${name}.failed`,
 });
 
 // What to do after a failed try. attempt counts from 1.

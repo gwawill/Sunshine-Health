@@ -27,6 +27,8 @@ const makeWorld = ({ status = "queued", chatEndedBy = "doctor", settings = { ris
     analysis: { id: "a1", status, attempts: 0, updatedAt: new Date() },
     notifications: [],
     audits: [],
+    alerts: [],
+    sent: [],
   };
   const db = {
     sessionAnalysis: {
@@ -63,9 +65,12 @@ const makeWorld = ({ status = "queued", chatEndedBy = "doctor", settings = { ris
     settings: { findUnique: async () => settings },
     treatmentPlan: { findFirst: async () => currentPlan },
     notification: { create: async ({ data }) => state.notifications.push(data) },
+    alert: { create: async ({ data }) => { const a = { id: `alert-${state.alerts.length + 1}`, ...data }; state.alerts.push(a); return a; } },
+    $transaction: (ops) => Promise.all(ops),
   };
   const writeAudit = async (entry) => state.audits.push(entry);
-  return { state, db, writeAudit };
+  const sendAlert = async (alert, userId) => state.sent.push([alert.id, userId]);
+  return { state, db, writeAudit, sendAlert };
 };
 
 const fakeLlm = (answer) => {
@@ -79,12 +84,13 @@ const fakeLlm = (answer) => {
 };
 
 test("happy path: summary saved, level from the threshold, doctor told, audit written", async () => {
-  const { state, db, writeAudit } = makeWorld();
+  const { state, db, writeAudit, sendAlert } = makeWorld();
   const { llm, calls } = fakeLlm(GOOD);
-  const job = makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, log: quiet });
+  const job = makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet });
 
   const out = await job({ analysisId: "a1" }, { attempt: 1 });
-  assert.deepEqual(out, { ready: true, riskLevel: "high" });
+  assert.equal(out.ready, true);
+  assert.equal(out.riskLevel, "high");
   const a = state.analysis;
   assert.equal(a.status, "ready");
   assert.equal(a.summary, GOOD.summary);
@@ -105,9 +111,9 @@ test("happy path: summary saved, level from the threshold, doctor told, audit wr
 });
 
 test("no PHI reaches the AI", async () => {
-  const { db, writeAudit } = makeWorld();
+  const { db, writeAudit, sendAlert } = makeWorld();
   const { llm, calls } = fakeLlm(GOOD);
-  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" });
+  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
   const sent = JSON.stringify(calls[0]);
   for (const phi of ["Lucia", "Fernwood", "lucia.f@example.com", "Bellweather", "Omar"]) {
     assert.ok(!sent.includes(phi), `PHI sent to the AI: ${phi}`);
@@ -117,22 +123,22 @@ test("no PHI reaches the AI", async () => {
 });
 
 test("the admin's threshold decides the level", async () => {
-  const { state, db, writeAudit } = makeWorld({ settings: { riskThreshold: 80, mediumFrom: 40 } });
-  await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" });
+  const { state, db, writeAudit, sendAlert } = makeWorld({ settings: { riskThreshold: 80, mediumFrom: 40 } });
+  await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
   assert.equal(state.analysis.riskLevel, "medium");
   assert.equal(state.analysis.thresholdUsed, 80);
 });
 
 test("medication words in the plan set the flag", async () => {
-  const { state, db, writeAudit } = makeWorld();
+  const { state, db, writeAudit, sendAlert } = makeWorld();
   const withMeds = { ...GOOD, plan: { ...GOOD.plan, careSteps: ["Start sertraline 50mg"] } };
-  await makeSessionAnalysisJob({ db, llm: fakeLlm(withMeds).llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" });
+  await makeSessionAnalysisJob({ db, llm: fakeLlm(withMeds).llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
   assert.equal(state.analysis.medicationFlag, true);
 });
 
 test("a bad answer before the last try: back to queued, and the queue retries", async () => {
-  const { state, db, writeAudit } = makeWorld();
-  const job = makeSessionAnalysisJob({ db, llm: fakeLlm("not json").llm, config: DEV, writeAudit, log: quiet });
+  const { state, db, writeAudit, sendAlert } = makeWorld();
+  const job = makeSessionAnalysisJob({ db, llm: fakeLlm("not json").llm, config: DEV, writeAudit, sendAlert, log: quiet });
   await assert.rejects(() => job({ analysisId: "a1" }, { attempt: 1 }), /not valid JSON/);
   assert.equal(state.analysis.status, "queued");
   assert.equal(state.audits[0].outcome, "error");
@@ -140,8 +146,8 @@ test("a bad answer before the last try: back to queued, and the queue retries", 
 });
 
 test("on the last try: failed, the doctor is told, no throw", async () => {
-  const { state, db, writeAudit } = makeWorld();
-  const job = makeSessionAnalysisJob({ db, llm: fakeLlm(new Error("AI provider answered 500: oops")).llm, config: DEV, writeAudit, log: quiet });
+  const { state, db, writeAudit, sendAlert } = makeWorld();
+  const job = makeSessionAnalysisJob({ db, llm: fakeLlm(new Error("AI provider answered 500: oops")).llm, config: DEV, writeAudit, sendAlert, log: quiet });
   const out = await job({ analysisId: "a1" }, { attempt: 3 });
   assert.deepEqual(out, { failed: true });
   assert.equal(state.analysis.status, "failed");
@@ -150,9 +156,9 @@ test("on the last try: failed, the doctor is told, no throw", async () => {
 });
 
 test("outside development without a BAA: failed at once, the AI is never called", async () => {
-  const { state, db, writeAudit } = makeWorld();
+  const { state, db, writeAudit, sendAlert } = makeWorld();
   const { llm, calls } = fakeLlm(GOOD);
-  const out = await makeSessionAnalysisJob({ db, llm, config: PROD, writeAudit, log: quiet })({ analysisId: "a1" }, { attempt: 1 });
+  const out = await makeSessionAnalysisJob({ db, llm, config: PROD, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" }, { attempt: 1 });
   assert.deepEqual(out, { failed: true });
   assert.equal(calls.length, 0);
   assert.equal(state.analysis.status, "failed");
@@ -162,16 +168,16 @@ test("outside development without a BAA: failed at once, the AI is never called"
 
 test("an analysis that is already done is skipped", async () => {
   for (const status of ["ready", "failed", "reviewed"]) {
-    const { db, writeAudit } = makeWorld({ status });
+    const { db, writeAudit, sendAlert } = makeWorld({ status });
     const { llm, calls } = fakeLlm(GOOD);
-    assert.deepEqual(await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" }), { skipped: true }, status);
+    assert.deepEqual(await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" }), { skipped: true }, status);
     assert.equal(calls.length, 0);
   }
 });
 
 test("when the timer ended the chat, the audit actor is 'system'", async () => {
-  const { state, db, writeAudit } = makeWorld({ chatEndedBy: "timeout" });
-  await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" });
+  const { state, db, writeAudit, sendAlert } = makeWorld({ chatEndedBy: "timeout" });
+  await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
   assert.equal(state.audits[0].actorRole, "system");
   assert.equal(state.audits[0].actorId, undefined);
 });
@@ -189,9 +195,23 @@ test("start: one analysis per booking, due 24 hours after the chat ended", async
   const start = makeStartAnalysis({ db, enqueue: async (n, p) => sent.push([n, p]), log: quiet });
   assert.equal(await start("b1"), "a-new");
   assert.equal(await start("b1"), "a-new", "a second call reuses the same analysis");
+  // The job is handed to the queue in the background.
+  await new Promise((r) => setImmediate(r));
   assert.equal(created.length, 1);
   assert.equal(created[0].reviewDueAt.toISOString(), "2027-01-16T11:00:00.000Z");
   assert.deepEqual(sent[0], ["analysis.session", { analysisId: "a-new" }]);
+});
+
+test("start: answers without waiting for the queue", async () => {
+  const db = {
+    booking: { findUnique: async () => ({ userId: "p1", doctorId: "d1", chatEndedAt: new Date(), analysis: null }) },
+    sessionAnalysis: { create: async () => ({ id: "a3" }) },
+  };
+  let release;
+  const slowQueue = () => new Promise((r) => (release = r));
+  const start = makeStartAnalysis({ db, enqueue: slowQueue, log: quiet });
+  assert.equal(await start("b1"), "a3", "returned while the queue was still busy");
+  release();
 });
 
 test("start: if the queue is down, the analysis is kept and nothing throws", async () => {
@@ -224,12 +244,54 @@ test("on a later visit the AI gets the current plan, with PHI removed", async ()
     goals: ["Lucia sleeps 7 hours"], careSteps: ["Dr Bellweather checks in weekly"], warningSigns: ["Feeling unsafe"],
     tasks: [{ text: "Call 646-555-0111 if unsafe" }],
   };
-  const { state, db, writeAudit } = makeWorld({ currentPlan });
+  const { state, db, writeAudit, sendAlert } = makeWorld({ currentPlan });
   const { llm, calls } = fakeLlm(GOOD);
-  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" });
+  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
   const sent = JSON.stringify(calls[0]);
   assert.ok(!sent.includes("first visit"), "the current plan is sent");
   assert.ok(sent.includes("[PATIENT] sleeps 7 hours") && sent.includes("[DOCTOR] checks in weekly"));
   assert.ok(!sent.includes("Lucia") && !sent.includes("Bellweather") && !sent.includes("646-555-0111"));
   assert.ok(state.audits[0].redactions >= 7, "plan redactions are counted too");
+});
+
+test("a high-risk result saves an alert with the result, then sends it to the doctor", async () => {
+  const { state, db, writeAudit, sendAlert } = makeWorld();
+  const out = await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
+  assert.equal(out.riskLevel, "high");
+  assert.equal(state.alerts.length, 1);
+  const a = state.alerts[0];
+  assert.equal(a.type, "high-risk");
+  assert.equal(a.source, "session");
+  assert.equal(a.refId, "a1");
+  assert.equal(a.patientId, "p1");
+  assert.equal(a.doctorId, "d1");
+  assert.equal(a.status, "open");
+  assert.deepEqual(state.sent, [[a.id, "u-doc"]]);
+  assert.equal(out.alertId, a.id);
+});
+
+test("a low or medium result makes no alert", async () => {
+  const { state, db, writeAudit, sendAlert } = makeWorld();
+  await makeSessionAnalysisJob({ db, llm: fakeLlm({ ...GOOD, riskScore: 30 }).llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
+  assert.equal(state.alerts.length, 0);
+  assert.equal(state.sent.length, 0);
+});
+
+test("if sending fails after saving, the result and the alert stay saved", async () => {
+  const { state, db, writeAudit } = makeWorld();
+  const brokenSend = async () => { throw new Error("queue down"); };
+  const out = await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, sendAlert: brokenSend, log: quiet })({ analysisId: "a1" });
+  assert.equal(out.ready, true);
+  assert.equal(state.analysis.status, "ready");
+  assert.equal(state.alerts.length, 1);
+});
+
+test("the alert's 15 minutes count from when it is saved, not from the job start", async () => {
+  const { state, db, writeAudit, sendAlert } = makeWorld();
+  const times = [new Date("2027-01-15T10:00:00Z"), new Date("2027-01-15T10:00:40Z")];
+  const clock = () => times.shift() ?? new Date("2027-01-15T10:00:40Z");
+  await makeSessionAnalysisJob({ db, llm: fakeLlm(GOOD).llm, config: DEV, writeAudit, sendAlert, log: quiet, clock })({ analysisId: "a1" });
+  const a = state.alerts[0];
+  assert.equal(a.createdAt.toISOString(), "2027-01-15T10:00:40.000Z");
+  assert.equal(a.nextActionAt - a.createdAt, 15 * 60 * 1000);
 });

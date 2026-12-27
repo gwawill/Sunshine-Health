@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { JOBS, jobSettings, queueNames, afterFailure, checkPayload } from "../lib/jobRules.js";
+import { JOBS, jobSettings, queueNames, queuePrefix, afterFailure, checkPayload } from "../lib/jobRules.js";
 
 test("each job type has three queues", () => {
-  assert.deepEqual(queueNames("system.ping"), {
+  assert.deepEqual(queueNames("system.ping", ""), {
     main: "system.ping",
     wait: "system.ping.wait",
     failed: "system.ping.failed",
@@ -39,4 +39,16 @@ test("payloads may not hold long text, lists or nested objects (no health data i
   assert.throws(() => checkPayload({ patient: { name: "Jane" } }), /short id/);
   assert.throws(() => checkPayload("text"), /must be an object/);
   assert.throws(() => checkPayload(null), /must be an object/);
+});
+
+
+test("QUEUE_PREFIX keeps test queues apart from normal ones", () => {
+  assert.deepEqual(queueNames("analysis.session", "test."), {
+    main: "test.analysis.session",
+    wait: "test.analysis.session.wait",
+    failed: "test.analysis.session.failed",
+  });
+  assert.equal(queuePrefix({}), "");
+  assert.equal(queuePrefix({ QUEUE_PREFIX: "test." }), "test.");
+  assert.throws(() => queuePrefix({ QUEUE_PREFIX: "Bad Prefix!" }), /QUEUE_PREFIX/);
 });

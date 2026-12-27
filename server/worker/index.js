@@ -3,6 +3,7 @@
 //
 // Jobs:
 //   analysis.session  the AI summary after a finished chat (T13)
+//   email.send        one email, e.g. an alert (T15)
 //   system.ping       test job: proves the server -> worker path (T11)
 //   system.fail       test job: always fails, proves retries (T11)
 
@@ -16,8 +17,12 @@ import { writeAudit } from "../lib/audit.js";
 import { llmConfig, checkLlmAllowed } from "../llm/config.js";
 import { makeLlmClient } from "../llm/client.js";
 import { makeSessionAnalysisJob } from "./jobs/sessionAnalysis.js";
+import { makeSendEmailJob } from "./jobs/sendEmail.js";
+import { sendAlert } from "../lib/alerts.js";
+import { mailConfig, mailReady, makeMailer } from "../lib/mailer.js";
 
 const config = llmConfig();
+const mail = mailConfig();
 
 // Jobs this worker handles. Each gets only ids (lib/jobRules.js).
 const HANDLERS = {
@@ -26,7 +31,9 @@ const HANDLERS = {
     llm: makeLlmClient(config),
     config,
     writeAudit,
+    sendAlert,
   }),
+  "email.send": makeSendEmailJob({ db: prisma, mailer: makeMailer(mail) }),
   // Test job: proves a job can travel from the server to the worker.
   "system.ping": async (payload) => {
     console.log(`[worker] system.ping done: ${payload.id}`);
@@ -46,6 +53,9 @@ const start = async () => {
     if (warning) console.warn(`[worker] WARNING: ${warning}`.bgYellow.black);
   } catch (err) {
     console.warn(`[worker] AI summaries will fail: ${err.message}`.bgRed.white);
+  }
+  if (!mailReady(mail)) {
+    console.warn("[worker] Email is not set up (SMTP_HOST is missing): alert emails will fail and be kept in the failed list.".bgYellow.black);
   }
   for (const [name, handler] of Object.entries(HANDLERS)) {
     await consume(name, handler);

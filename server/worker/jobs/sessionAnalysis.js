@@ -7,7 +7,8 @@
 //   3. Load the scores, the chat and the people. Remove PHI.
 //   4. Ask the AI. Check the answer's shape. Flag medication words.
 //   5. Turn the risk score into a level. Save everything (encrypted).
-//   6. Audit log entry. Tell the doctor.
+//   6. Audit log entry. Tell the doctor. A high-risk result also gets an
+//      alert, saved together with the result, then sent (task T15).
 // A failed try is tried again (3 tries). After the last one, the analysis
 // is "failed" and the doctor is told to write the summary by hand.
 
@@ -19,6 +20,7 @@ import { jobSettings } from "../../lib/jobRules.js";
 import { checkLlmAllowed, LlmNotAllowedError } from "../../llm/config.js";
 import { buildPrompt } from "../../llm/prompt.js";
 import { currentPlanOf } from "../../lib/plans.js";
+import { newAlertData } from "../../lib/alerts.js";
 import { parseAnalysis } from "../../llm/schema.js";
 
 // A "processing" analysis untouched for this long is taken over
@@ -33,7 +35,7 @@ const reasonFor = (err) => {
   return "The AI service did not answer correctly.";
 };
 
-export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = console, clock = () => new Date() }) =>
+export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, sendAlert, log = console, clock = () => new Date() }) =>
   async ({ analysisId }, { attempt = 1 } = {}) => {
     const now = clock();
     const maxAttempts = jobSettings("analysis.session").attempts;
@@ -147,39 +149,18 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = cons
       specialization: doctor.specialization,
     });
 
-    // 4-5. Ask the AI, check, save.
+    // 4. Ask the AI and check its answer. A problem here is a failed try.
     const started = Date.now();
+    let result;
+    let level;
+    let settings;
+    let usedModel;
     try {
-      const { content, model } = await llm(prompt);
-      const result = parseAnalysis(content);
-      const settings = (await db.settings.findUnique({ where: { id: 1 } })) ?? DEFAULT_RISK_SETTINGS;
-      const level = riskLevel(result.riskScore, settings);
-
-      await db.sessionAnalysis.updateMany({
-        where: { id: analysisId, status: "processing" },
-        data: {
-          status: "ready",
-          summary: result.summary,
-          riskScore: result.riskScore,
-          riskReasons: result.riskReasons,
-          planDraft: result.plan,
-          riskLevel: level,
-          thresholdUsed: settings.riskThreshold,
-          medicationFlag: planMentionsMedication(result.plan),
-          failReason: null,
-        },
-      });
-      // 6. Audit and tell the doctor.
-      await audit("ok", { model: model || config.model, redactions, durationMs: Date.now() - started });
-      await db.notification.create({
-        data: {
-          userId: doctor.userId,
-          type: "session-summary-ready",
-          message: "A chat summary is ready to review.",
-          onClickPath: NOTIFICATION_PATHS.DOCTOR_REVIEWS,
-        },
-      });
-      return { ready: true, riskLevel: level };
+      const answer = await llm(prompt);
+      usedModel = answer.model;
+      result = parseAnalysis(answer.content);
+      settings = (await db.settings.findUnique({ where: { id: 1 } })) ?? DEFAULT_RISK_SETTINGS;
+      level = riskLevel(result.riskScore, settings);
     } catch (err) {
       await audit("error", { redactions, durationMs: Date.now() - started });
       if (attempt >= maxAttempts) return fail(err);
@@ -190,4 +171,61 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = cons
       });
       throw err;
     }
+
+    // 5. Save. A high-risk result and its alert are saved together, so a
+    //    high-risk result can never exist without its alert (rule A4).
+    const saveReady = db.sessionAnalysis.updateMany({
+      where: { id: analysisId, status: "processing" },
+      data: {
+        status: "ready",
+        summary: result.summary,
+        riskScore: result.riskScore,
+        riskReasons: result.riskReasons,
+        planDraft: result.plan,
+        riskLevel: level,
+        thresholdUsed: settings.riskThreshold,
+        medicationFlag: planMentionsMedication(result.plan),
+        failReason: null,
+      },
+    });
+    let alert = null;
+    if (level === "high") {
+      const alertTime = clock();
+      const saved = await db.$transaction([
+        saveReady,
+        db.alert.create({
+          // Times count from now (when the alert is saved), not from the job start.
+          data: { ...newAlertData(
+            { type: "high-risk", source: "session", patientId: analysis.patientId, doctorId: analysis.doctorId, refId: analysisId },
+            alertTime
+          ), createdAt: alertTime },
+        }),
+      ]);
+      alert = saved[1];
+    } else {
+      await saveReady;
+    }
+
+    // 6. Audit and tell the doctor. These never undo the saved result:
+    //    a problem is logged, and an unsent alert is sent again by the timers.
+    const safely = async (what, fn) => {
+      try {
+        await fn();
+      } catch (err) {
+        log.error(`[analysis] ${analysisId}: ${what} failed: ${err.message}`);
+      }
+    };
+    await safely("audit", () => audit("ok", { model: usedModel || config.model, redactions, durationMs: Date.now() - started }));
+    await safely("notification", () =>
+      db.notification.create({
+        data: {
+          userId: doctor.userId,
+          type: "session-summary-ready",
+          message: "A chat summary is ready to review.",
+          onClickPath: NOTIFICATION_PATHS.DOCTOR_REVIEWS,
+        },
+      })
+    );
+    if (alert) await safely("alert send", () => sendAlert(alert, doctor.userId));
+    return { ready: true, riskLevel: level, alertId: alert?.id ?? null };
   };

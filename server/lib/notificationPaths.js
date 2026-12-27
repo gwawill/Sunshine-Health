@@ -7,6 +7,8 @@ export const NOTIFICATION_PATHS = Object.freeze({
   DOCTOR_APPOINTMENTS: "/doctor/appointments",
   // Doctor: chat summaries to review (task T14).
   DOCTOR_REVIEWS: "/doctor/reviews",
+  // Doctor or admin: open alerts (task T15).
+  ALERTS: "/alerts",
   // Patient: their appointment list (accepted / rejected).
   PATIENT_APPOINTMENTS: "/appointments",
   // Admin: the doctor applications list.

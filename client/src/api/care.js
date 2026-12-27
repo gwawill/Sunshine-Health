@@ -51,3 +51,14 @@ export const approveAnalysis = async (analysisId, review) => {
   const response = await axios.post(`/care/analyses/${analysisId}/review`, review, authHeader());
   return response.data;
 };
+
+// ************* ALERTS (DOCTOR OR ADMIN) **************/
+export const getAlerts = async () => {
+  const response = await axios.get("/alerts", authHeader());
+  return response.data;
+};
+
+export const acknowledgeAlert = async (alertId) => {
+  const response = await axios.post(`/alerts/${alertId}/acknowledge`, {}, authHeader());
+  return response.data;
+};

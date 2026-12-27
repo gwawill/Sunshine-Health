@@ -35,12 +35,14 @@ export const makeStartAnalysis = ({ db, enqueue, log = console, clock = () => ne
         select: { id: true },
       }));
 
-    try {
-      await enqueue("analysis.session", { analysisId: analysis.id });
-    } catch (err) {
-      // Not lost: the timer sends it again.
-      log.error(`[analysis] could not queue ${analysis.id} now (${err.message}); the timer will retry.`);
-    }
+    // Hand the job to RabbitMQ in the background: the doctor's "Finish"
+    // should not wait for the cloud queue. The analysis is already saved,
+    // so if this fails, the timer sends it again (requeueStuckAnalyses).
+    Promise.resolve()
+      .then(() => enqueue("analysis.session", { analysisId: analysis.id }))
+      .catch((err) => {
+        log.error(`[analysis] could not queue ${analysis.id} now (${err.message}); the timer will retry.`);
+      });
     return analysis.id;
   };
 
