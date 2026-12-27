@@ -54,6 +54,7 @@ export const newAlertData = ({ type, source, patientId, doctorId, refId = null }
 const MESSAGES = {
   "high-risk": "High-risk alert: a patient may need help soon. Please review now.",
   "review-overdue": "A chat summary has waited more than 24 hours for review. Please check it.",
+  disengaged: "A patient has missed two weekly check-ins in a row. Please check on them.",
 };
 const ADMIN_PREFIX = "Not acknowledged in time. ";
 

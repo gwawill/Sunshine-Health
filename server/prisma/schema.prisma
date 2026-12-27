@@ -16,14 +16,14 @@ datasource db {
 
 // A person who can log in: patient, doctor or admin.
 model User {
-  id            String         @id @default(uuid()) @db.Uuid
+  id            String            @id @default(uuid()) @db.Uuid
   name          String
-  email         String         @unique
+  email         String            @unique
   password      String
-  isDoctor      Boolean        @default(false)
-  isAdmin       Boolean        @default(false)
-  createdAt     DateTime       @default(now()) @db.Timestamptz
-  updatedAt     DateTime       @updatedAt @db.Timestamptz
+  isDoctor      Boolean           @default(false)
+  isAdmin       Boolean           @default(false)
+  createdAt     DateTime          @default(now()) @db.Timestamptz
+  updatedAt     DateTime          @updatedAt @db.Timestamptz
   doctor        Doctor?
   bookings      Booking[]
   notifications Notification[]
@@ -31,16 +31,17 @@ model User {
   chatMessages  ChatMessage[]
   analyses      SessionAnalysis[]
   plans         TreatmentPlan[]
-  alerts        Alert[]          @relation("AlertPatient")
-  alertsAcked   Alert[]          @relation("AlertAcknowledgedBy")
+  alerts        Alert[]           @relation("AlertPatient")
+  alertsAcked   Alert[]           @relation("AlertAcknowledgedBy")
   alertSends    AlertSend[]
+  checkIns      CheckIn[]
 }
 
 // A doctor application and profile. One per user.
 model Doctor {
-  id                 String    @id @default(uuid()) @db.Uuid
-  userId             String    @unique @db.Uuid
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String            @id @default(uuid()) @db.Uuid
+  userId             String            @unique @db.Uuid
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   firstName          String
   lastName           String
   // Text, so leading zeros are kept.
@@ -54,9 +55,9 @@ model Doctor {
   // For example ["09:00", "17:00"].
   timings            String[]
   // pending / approved / rejected
-  status             String    @default("pending")
-  createdAt          DateTime  @default(now()) @db.Timestamptz
-  updatedAt          DateTime  @updatedAt @db.Timestamptz
+  status             String            @default("pending")
+  createdAt          DateTime          @default(now()) @db.Timestamptz
+  updatedAt          DateTime          @updatedAt @db.Timestamptz
   bookings           Booking[]
   analyses           SessionAnalysis[]
   plans              TreatmentPlan[]
@@ -83,13 +84,13 @@ model Booking {
 
   // ---- Added in T07 (design 5.3). Optional, so old bookings still load. ----
   // The assessment used for this booking.
-  assessmentId String?     @db.Uuid
-  assessment   Assessment? @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
+  assessmentId String?          @db.Uuid
+  assessment   Assessment?      @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
   // The real start and end time, in UTC. Built from date + time.
-  startAt      DateTime?   @db.Timestamptz
-  endAt        DateTime?   @db.Timestamptz
+  startAt      DateTime?        @db.Timestamptz
+  endAt        DateTime?        @db.Timestamptz
   // ---- Added in T10: how the chat ended. ----
-  chatEndedAt  DateTime?   @db.Timestamptz
+  chatEndedAt  DateTime?        @db.Timestamptz
   // doctor / timeout
   chatEndedBy  String?
   chatMessages ChatMessage[]
@@ -105,9 +106,9 @@ model Booking {
 // The answers are encrypted (lib/fieldCrypto.js). Totals stay plain,
 // so trends can be queried later.
 model Assessment {
-  id          String   @id @default(uuid()) @db.Uuid
-  patientId   String   @db.Uuid
-  patient     User     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  id          String    @id @default(uuid()) @db.Uuid
+  patientId   String    @db.Uuid
+  patient     User      @relation(fields: [patientId], references: [id], onDelete: Cascade)
   // Encrypted lists of numbers ("v1:..." text).
   phq9Answers String
   gad7Answers String
@@ -119,8 +120,8 @@ model Assessment {
   selfHarm    Int
   highRisk    Boolean
   // createdAt + 14 days. After that the patient fills it in again.
-  validUntil  DateTime @db.Timestamptz
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  validUntil  DateTime  @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.Timestamptz
   bookings    Booking[]
 
   @@index([patientId, createdAt])
@@ -145,16 +146,16 @@ model ChatMessage {
 // The AI's result for one finished chat (design 5.6, task T13).
 // The text parts are encrypted (lib/fieldCrypto.js).
 model SessionAnalysis {
-  id               String    @id @default(uuid()) @db.Uuid
-  bookingId        String    @unique @db.Uuid
-  booking          Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  patientId        String    @db.Uuid
-  patient          User      @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doctorId         String    @db.Uuid
-  doctor           Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  id               String          @id @default(uuid()) @db.Uuid
+  bookingId        String          @unique @db.Uuid
+  booking          Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  patientId        String          @db.Uuid
+  patient          User            @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId         String          @db.Uuid
+  doctor           Doctor          @relation(fields: [doctorId], references: [id], onDelete: Cascade)
   // queued / processing / ready / failed / reviewed
-  status           String    @default("queued")
-  attempts         Int       @default(0)
+  status           String          @default("queued")
+  attempts         Int             @default(0)
   // ---- The AI's draft (encrypted) ----
   summary          String?
   riskReasons      String?
@@ -163,17 +164,17 @@ model SessionAnalysis {
   riskScore        Int?
   riskLevel        String?
   thresholdUsed    Int?
-  medicationFlag   Boolean   @default(false)
+  medicationFlag   Boolean         @default(false)
   // Why it failed, for the doctor (no patient data).
   failReason       String?
   // ---- The doctor's review (task T14) ----
-  reviewDueAt      DateTime  @db.Timestamptz
+  reviewDueAt      DateTime        @db.Timestamptz
   reviewSummary    String?
   riskMark         String?
-  reviewedAt       DateTime? @db.Timestamptz
-  overdueAlertSent Boolean   @default(false)
-  createdAt        DateTime  @default(now()) @db.Timestamptz
-  updatedAt        DateTime  @updatedAt @db.Timestamptz
+  reviewedAt       DateTime?       @db.Timestamptz
+  overdueAlertSent Boolean         @default(false)
+  createdAt        DateTime        @default(now()) @db.Timestamptz
+  updatedAt        DateTime        @updatedAt @db.Timestamptz
   plans            TreatmentPlan[]
 
   @@index([doctorId, status])
@@ -204,6 +205,7 @@ model TreatmentPlan {
   status              String           @default("approved")
   approvedAt          DateTime         @default(now()) @db.Timestamptz
   tasks               PlanTask[]
+  checkIns            CheckIn[]
 
   @@unique([patientId, version])
   @@index([patientId, status])
@@ -264,6 +266,28 @@ model AlertSend {
   sentAt   DateTime @default(now()) @db.Timestamptz
 
   @@index([alertId])
+}
+
+// The patient's weekly check-in (design 5.8, task T18). One per week.
+model CheckIn {
+  id        String         @id @default(uuid()) @db.Uuid
+  patientId String         @db.Uuid
+  patient   User           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  // The plan that was current when the patient checked in.
+  planId    String?        @db.Uuid
+  plan      TreatmentPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  // Monday of that week (server time).
+  weekStart DateTime       @db.Date
+  // 1 (very low) to 5 (very good)
+  mood      Int
+  // The self-harm question, 0 to 3 (like PHQ-9 question 9).
+  selfHarm  Int
+  // Optional, encrypted.
+  note      String?
+  highRisk  Boolean
+  createdAt DateTime       @default(now()) @db.Timestamptz
+
+  @@unique([patientId, weekStart])
 }
 
 // App settings the admin can change (design 5.11). One row only (id = 1).

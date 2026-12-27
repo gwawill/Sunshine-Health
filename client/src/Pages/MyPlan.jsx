@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import Layout from "../components/Layout";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import { getMyPlan, tickTask } from "../api/care";
+import WeeklyCheckIn from "../components/care/WeeklyCheckIn";
 
 // The patient's care plan (spec story 8). Only a plan the doctor has
 // approved is ever shown. The patient ticks off tasks each day.
@@ -81,6 +82,8 @@ const MyPlan = () => {
               From Dr. {plan.doctor.firstName} {plan.doctor.lastName} · updated{" "}
               {moment(plan.approvedAt).format("DD-MM-YYYY")}
             </p>
+
+            <WeeklyCheckIn />
 
             <Section title="Your goals" items={plan.goals} />
 

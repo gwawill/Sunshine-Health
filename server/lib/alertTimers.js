@@ -9,12 +9,17 @@
 // A chat summary not reviewed 24 hours after the chat gets a
 // "review-overdue" alert for the admins. Approving the review closes it.
 //
+// Only urgent alerts move on (ESCALATING_TYPES). A "disengaged" alert
+// (task T18) is not an emergency: it waits on the doctor's Alerts page.
+//
 // Everything is stored in the database, so a restart loses nothing.
 // Each change only matches the alert as it was, so two runs at the same
 // time can never send the same step twice.
 
 import prisma from "./db.js";
 import { alertTiming, sendAlert as realSendAlert } from "./alerts.js";
+
+export const ESCALATING_TYPES = Object.freeze(["high-risk", "review-overdue"]);
 
 // What happens next for one due alert. Pure, so it is easy to test.
 export const nextStep = (alert, now, timing) => {
@@ -36,7 +41,7 @@ export const makeAlertTimers = ({ db, sendAlert, timing = alertTiming(), clock =
   async () => {
     const now = clock();
     const due = await db.alert.findMany({
-      where: { status: "open", nextActionAt: { lte: now } },
+      where: { status: "open", type: { in: [...ESCALATING_TYPES] }, nextActionAt: { lte: now } },
       orderBy: { nextActionAt: "asc" },
       take: 100,
       select: { id: true, type: true, stage: true, createdAt: true, nextActionAt: true, doctor: { select: { userId: true } } },

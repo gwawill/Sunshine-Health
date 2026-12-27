@@ -53,7 +53,7 @@ const world = ({ admins = ["admin-1", "admin-2"] } = {}) => {
   };
   const db = {
     alert: {
-      findMany: async ({ where }) => state.alerts.filter((a) => a.status === where.status && a.nextActionAt <= where.nextActionAt.lte).map((a) => ({ ...a })),
+      findMany: async ({ where }) => state.alerts.filter((a) => a.status === where.status && where.type.in.includes(a.type) && a.nextActionAt <= where.nextActionAt.lte).map((a) => ({ ...a })),
       updateMany: async ({ where, data }) => {
         const a = state.alerts.find((x) => x.id === where.id);
         if (!a || a.status !== where.status || a.stage !== where.stage || a.nextActionAt > where.nextActionAt.lte) return { count: 0 };
@@ -184,4 +184,12 @@ test("times with microseconds (from the database) still move on", async () => {
   state.alerts[0].nextActionAt = new Date(at(15).getTime() + 0.4);
   await makeAlertTimers({ db, sendAlert, timing: TIMING, clock: () => at(16), log: quiet })();
   assert.equal(state.alerts[0].stage, "doctor-resent");
+});
+
+test("a 'stopped engaging' alert is not passed on to the admins", async () => {
+  const { state, db, sendAlert } = world();
+  state.alerts[0].type = "disengaged";
+  await makeAlertTimers({ db, sendAlert, timing: TIMING, clock: () => at(60), log: quiet })();
+  assert.equal(state.alerts[0].stage, "doctor");
+  assert.deepEqual(state.sent, []);
 });

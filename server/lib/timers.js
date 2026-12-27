@@ -2,7 +2,7 @@
 // Today: end chats whose time is over (T10), and send AI summary jobs
 // again if they got stuck (T13), move open alerts on and tell the admin
 // about late reviews (T16).
-// Later steps add alert timers, the review deadline and reminders.
+// T18 adds task reminders, check-in prompts and the "stopped engaging" check.
 // From T23 they move to their own "scheduler" process.
 //
 // Every job is safe to run twice at the same time: each change only
@@ -12,6 +12,7 @@ import prisma from "./db.js";
 import { endChat } from "./chatEnd.js";
 import { requeueStuckAnalyses } from "./analysisStart.js";
 import { runAlertTimers, runReviewDeadlines } from "./alertTimers.js";
+import { runEngagement } from "./engagement.js";
 
 // How often the timers run. Default: every minute.
 export const timerIntervalMs = (env = process.env) => {
@@ -65,6 +66,7 @@ export const startTimers = (intervalMs = timerIntervalMs()) => {
     makeGuardedJob("stuck AI summaries", () => requeueStuckAnalyses()),
     makeGuardedJob("alert timers", () => runAlertTimers()),
     makeGuardedJob("review deadlines", () => runReviewDeadlines()),
+    makeGuardedJob("reminders and check-ins", () => runEngagement()),
   ];
   const runAll = () => jobs.forEach((job) => job());
   const handle = setInterval(runAll, intervalMs);

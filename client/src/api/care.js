@@ -76,3 +76,16 @@ export const tickTask = async (taskId, date, done) => {
   const response = await axios.post(`/care/plan/tasks/${taskId}/done`, { date, done }, authHeader());
   return response.data;
 };
+
+// ************* PATIENT: WEEKLY CHECK-IN **************/
+// data: { checkIn (this week's, or null), canCheckIn }
+export const getCurrentCheckIn = async () => {
+  const response = await axios.get("/care/checkins/current", authHeader());
+  return response.data;
+};
+
+// answers: { mood: 1-5, selfHarm: 0-3, note?: text }
+export const submitCheckIn = async (answers) => {
+  const response = await axios.post("/care/checkins", answers, authHeader());
+  return response.data;
+};

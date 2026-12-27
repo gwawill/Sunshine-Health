@@ -26,6 +26,7 @@ export const ENCRYPTED_FIELDS = {
   SessionAnalysis: ["summary", "riskReasons", "planDraft", "reviewSummary"],
   TreatmentPlan: ["goals", "careSteps", "warningSigns"],
   PlanTask: ["text"],
+  CheckIn: ["note"],
 };
 
 // Operations that save data, and where their data sits in "args".
