@@ -1,8 +1,10 @@
 import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import { requireRole } from "../middleware/requireRole.js";
 import {
   submitAssessment,
   getCurrentAssessment,
+  getBookingAssessment,
 } from "../controllers/assessmentController.js";
 
 // New care routes (design 9.2). Every route needs a login.
@@ -15,5 +17,12 @@ router.post("/assessments", submitAssessment);
 
 //Get my assessment from the last 14 days, or null
 router.get("/assessments/current", getCurrentAssessment);
+
+//Doctor: the assessment summary of one of their bookings
+router.get(
+  "/bookings/:id/assessment",
+  requireRole("doctor"),
+  getBookingAssessment
+);
 
 export default router;

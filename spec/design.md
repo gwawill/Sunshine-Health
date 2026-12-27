@@ -750,6 +750,7 @@ Old routes keep their paths and answers.
 | `POST /auth/delete-all-seen-notifications` | Needs login. Uses the token's user |
 | `POST /auth/book-appointment` | Needs `assessmentId`. Loads the doctor from the database. Sets `startAt`, `endAt` |
 | `POST /doctor/updateAppointmentStatus` | Doctor only, own bookings only |
+| `GET /doctor/doctor-appointments` | Each booking also carries `assessment`: the check-in summary (totals, labels, self-harm answer, risk flag), or null. Never the raw answers. Saves one call per row (T08). |
 | `GET /health` (new, no login) | Says if the database and RabbitMQ are reachable |
 
 ### 9.2 New care routes (`/care`)

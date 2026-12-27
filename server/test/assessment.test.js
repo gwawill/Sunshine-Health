@@ -4,6 +4,7 @@ import {
   buildAssessment,
   publicAssessment,
   ASSESSMENT_VALID_DAYS,
+  DOCTOR_SUMMARY_SELECT,
 } from "../lib/assessment.js";
 import { InvalidAnswersError } from "../lib/scoring.js";
 import { ENCRYPTED_FIELDS } from "../lib/fieldCrypto.js";
@@ -90,4 +91,13 @@ test("the public answer never includes the raw answers or the patient id", () =>
 test("reasons are only included when given", () => {
   const row = { id: "a1", phq9Total: 0, validUntil: NOW, createdAt: NOW };
   assert.equal("reasons" in publicAssessment(row), false);
+});
+
+test("the doctor summary never reads the raw answers", () => {
+  assert.equal(DOCTOR_SUMMARY_SELECT.phq9Answers, undefined);
+  assert.equal(DOCTOR_SUMMARY_SELECT.gad7Answers, undefined);
+  assert.equal(DOCTOR_SUMMARY_SELECT.patientId, undefined);
+  for (const field of ["phq9Total", "phq9Label", "gad7Total", "gad7Label", "selfHarm", "highRisk", "createdAt"]) {
+    assert.equal(DOCTOR_SUMMARY_SELECT[field], true, field);
+  }
 });

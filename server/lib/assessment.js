@@ -52,6 +52,20 @@ export const publicAssessment = (row, reasons) => ({
   createdAt: row.createdAt,
 });
 
+// What a doctor sees for a booking (spec story 3). Totals, labels, the
+// self-harm answer and the risk flag. Never the raw answers.
+// Use it as a Prisma "select", so the answers are not even read.
+export const DOCTOR_SUMMARY_SELECT = {
+  id: true,
+  phq9Total: true,
+  phq9Label: true,
+  gad7Total: true,
+  gad7Label: true,
+  selfHarm: true,
+  highRisk: true,
+  createdAt: true,
+};
+
 // Scores and saves a new assessment for this patient.
 export const createAssessment = async (patientId, answers, now = new Date()) => {
   const { data, reasons } = buildAssessment(answers, now);

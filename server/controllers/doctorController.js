@@ -1,5 +1,6 @@
 import prisma from "../lib/db.js";
 import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
+import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 
 // Profile fields a doctor may change. Anything else in the form is ignored.
 const PROFILE_FIELDS = [
@@ -142,7 +143,12 @@ export const getDoctorAppointments = async (req, res) => {
     //Get appointments
     const doctorAppointments = await prisma.booking.findMany({
       where: { doctorId: doctor.id },
-      include: { doctor: true, user: true },
+      include: {
+        doctor: true,
+        user: true,
+        //Check-in summary for the doctor (spec story 3). Never the raw answers.
+        assessment: { select: DOCTOR_SUMMARY_SELECT },
+      },
       orderBy: { createdAt: "asc" },
     });
     if (doctorAppointments.length === 0) {

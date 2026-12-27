@@ -6,6 +6,7 @@ import { getDoctorAppointments, updateAppointmentStatus } from "../../api/api";
 import moment from "moment";
 import { Table } from "antd";
 import toast from "react-hot-toast";
+import AssessmentBadge from "../../components/care/AssessmentBadge";
 
 const DoctorAppointments = () => {
   const [appointments, setAppointments] = useState([]);
@@ -69,6 +70,11 @@ const DoctorAppointments = () => {
           {moment(record.time).format("HH:mm")}
         </span>
       ),
+    },
+    {
+      title: "Check-in",
+      dataIndex: "assessment",
+      render: (text, record) => <AssessmentBadge assessment={record.assessment} />,
     },
     {
       title: "Status",
