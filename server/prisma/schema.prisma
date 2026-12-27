@@ -28,6 +28,7 @@ model User {
   bookings      Booking[]
   notifications Notification[]
   assessments   Assessment[]
+  chatMessages  ChatMessage[]
 }
 
 // A doctor application and profile. One per user.
@@ -79,6 +80,7 @@ model Booking {
   // The real start and end time, in UTC. Built from date + time.
   startAt      DateTime?   @db.Timestamptz
   endAt        DateTime?   @db.Timestamptz
+  chatMessages ChatMessage[]
 
   @@index([doctorId, date, time])
   @@index([userId])
@@ -107,6 +109,22 @@ model Assessment {
   bookings    Booking[]
 
   @@index([patientId, createdAt])
+}
+
+// One chat message during an appointment (design 5.5). The text is encrypted.
+model ChatMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @db.Uuid
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  senderId   String   @db.Uuid
+  sender     User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  // patient / doctor
+  senderRole String
+  // Encrypted ("v1:..." text).
+  text       String
+  sentAt     DateTime @default(now()) @db.Timestamptz
+
+  @@index([bookingId, sentAt])
 }
 
 // A record of sensitive actions (design 5.10). Insert only:

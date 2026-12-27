@@ -7,6 +7,7 @@ import moment from "moment";
 import { Table } from "antd";
 import toast from "react-hot-toast";
 import AssessmentBadge from "../../components/care/AssessmentBadge";
+import ChatLink from "../../components/care/ChatLink";
 
 const DoctorAppointments = () => {
   const [appointments, setAppointments] = useState([]);
@@ -101,6 +102,7 @@ const DoctorAppointments = () => {
               </button>
             </div>
           )}
+          <ChatLink booking={record} />
         </div>
       ),
     },

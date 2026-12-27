@@ -24,3 +24,10 @@ export const submitAssessment = async (answers) => {
   const response = await axios.post("/care/assessments", answers, authHeader());
   return response.data;
 };
+
+// ************* CHAT HISTORY OF ONE APPOINTMENT **************/
+// Returns { success, data } where data is the list of messages, oldest first.
+export const getChatMessages = async (bookingId) => {
+  const response = await axios.get(`/care/chat/${bookingId}/messages`, authHeader());
+  return response.data;
+};

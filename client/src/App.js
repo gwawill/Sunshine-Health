@@ -17,6 +17,7 @@ import BookingPage from "./Pages/BookingPage";
 import Appointments from "./Pages/Appointments";
 import DoctorAppointments from "./Pages/doctor/DoctorAppointments";
 import UserProfile from "./Pages/UserProfile";
+import ChatRoom from "./Pages/ChatRoom";
 
 function App() {
   return (
@@ -94,6 +95,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Appointments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/chat/:bookingId"
+          element={
+            <ProtectedRoute>
+              <ChatRoom />
             </ProtectedRoute>
           }
         />

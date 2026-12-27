@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import moment from "moment";
 import { Table } from "antd";
+import ChatLink from "../components/care/ChatLink";
 
 const Appointments = () => {
   const [appointments, setAppointments] = useState([]);
@@ -67,6 +68,11 @@ const Appointments = () => {
     {
       title: "Status",
       dataIndex: "status",
+    },
+    {
+      title: "Chat",
+      dataIndex: "chat",
+      render: (text, record) => <ChatLink booking={record} />,
     },
   ];
 

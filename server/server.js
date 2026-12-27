@@ -4,6 +4,7 @@ import app from "./app.js";
 import { checkEnv, SERVER_KEYS } from "./config/env.js";
 import { loadKey } from "./lib/crypto.js";
 import prisma from "./lib/db.js";
+import { initSocket } from "./socket/index.js";
 
 //******** CHECK .ENV *******/
 // Stop at once if a required key is missing,
@@ -17,8 +18,12 @@ try {
 }
 
 //******** HTTP SERVER *******/
-// A plain HTTP server, so Socket.IO can share it in a later step.
+// A plain HTTP server. The live chat (Socket.IO) shares it.
 const server = http.createServer(app);
+
+//******** LIVE CHAT *******/
+// Socket.IO shares the same server and port. Used only for the chat.
+initSocket(server);
 
 //******** PORTS AND LISTEN *******/
 const port = process.env.PORT || 8080;

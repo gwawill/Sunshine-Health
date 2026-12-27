@@ -6,6 +6,7 @@ import {
   getCurrentAssessment,
   getBookingAssessment,
 } from "../controllers/assessmentController.js";
+import { getChatMessages } from "../controllers/chatController.js";
 
 // New care routes (design 9.2). Every route needs a login.
 // Each user only ever reads or writes their own records.
@@ -24,5 +25,8 @@ router.get(
   requireRole("doctor"),
   getBookingAssessment
 );
+
+//Chat history of one appointment (its patient or doctor only)
+router.get("/chat/:bookingId/messages", getChatMessages);
 
 export default router;
