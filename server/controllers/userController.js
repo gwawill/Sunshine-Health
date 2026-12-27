@@ -9,6 +9,7 @@ import {
   legacyBooking,
 } from "../lib/legacyShape.js";
 import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
+import { passwordProblem } from "../lib/password.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,22 +67,29 @@ export const register = async (req, res, next) => {
     const { name, email, password } = req.body;
 
     //Validation
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      !name.trim() ||
+      !email ||
+      !password
+    ) {
       return res.status(422).json({
         message: "Please provide all fields!",
         success: false,
       });
     }
-    if (!validator.isEmail(String(email))) {
+    if (!validator.isEmail(email)) {
       return res.status(422).json({
         message: "Please provide a valid email!",
         success: false,
       });
     }
-    //Password validation
-    if (password.length < 6) {
+    //Password validation: one rule for the whole app (lib/password.js)
+    const problem = passwordProblem(password);
+    if (problem) {
       return res.status(422).json({
-        message: "Password length should be greater than 6 character",
+        message: problem,
         success: false,
       });
     }
@@ -121,18 +129,16 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    //Validation
-    if (!email || !password) {
+    //Validation. No strength rule here: that belongs to register only.
+    //A wrong password simply fails the check below.
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email ||
+      !password
+    ) {
       return res.status(422).json({
         message: "Please provide all fields!",
-        success: false,
-      });
-    }
-
-    //Password Validation
-    if (password.length < 6) {
-      return res.status(422).json({
-        message: "Password length should be greater than 6 character",
         success: false,
       });
     }

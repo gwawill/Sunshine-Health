@@ -7,6 +7,8 @@ import { registerUser } from "../api/api";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
+// The same password rule as the server (server/lib/password.js)
+import { validatePassword } from "../utils/passwordRule";
 
 const RegisterPage = () => {
   const navigate = useNavigate();
@@ -27,19 +29,7 @@ const RegisterPage = () => {
       navigate("/login");
     } catch (err) {
       dispatch(hideLoading());
-      toast.error(err.response.data.message);
-    }
-  };
-
-  //Password Validation
-  const validatePassword = async (rule, value) => {
-    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{6,}$/;
-    if (!value || regex.test(value)) {
-      return Promise.resolve();
-    } else {
-      return Promise.reject(
-        "Password must contain at least 6 characters, including one uppercase letter, one lowercase letter, and one number."
-      );
+      toast.error(err.response?.data?.message || "Registration failed.");
     }
   };
 

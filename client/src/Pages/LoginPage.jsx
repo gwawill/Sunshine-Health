@@ -27,21 +27,12 @@ const LoginPage = () => {
       navigate("/");
     } catch (err) {
       dispatch(hideLoading());
-      toast.error(err.response.data.message);
+      toast.error(err.response?.data?.message || "Login failed.");
     }
   };
 
-  //Password Validation
-  const validatePassword = async (rule, value) => {
-    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{6,}$/;
-    if (!value || regex.test(value)) {
-      return Promise.resolve();
-    } else {
-      return Promise.reject(
-        "Password must contain at least 6 characters, including one uppercase letter, one lowercase letter, and one number."
-      );
-    }
-  };
+  // No strength rule at login: that belongs to the register page only.
+  // A wrong password is simply refused by the server.
 
   return (
     <>
@@ -89,9 +80,6 @@ const LoginPage = () => {
                     {
                       required: true,
                       message: "Please input your password!",
-                    },
-                    {
-                      validator: validatePassword,
                     },
                   ]}
                 >

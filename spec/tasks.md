@@ -215,6 +215,29 @@ Added 2026-12-27, after T06 and T07 showed slow requests.
 - Check: the doctor sees scores. Another doctor gets 403. Regression check.
 - Spec: Story 3 (items 1, 3, 4).
 
+### T08a — Password rule and making an admin
+
+Added 2026-12-27, from bugs the user found while testing.
+
+- Needs: T08
+- Why: the register page refused symbols and its rule differed from the
+  server's. The login page used the same strength rule, so some users could
+  not even press "Login". The server's message said "greater than 6" while
+  6 was allowed. And there was no way to make an admin (the old trick of
+  sending `isAdmin: true` at register was closed in T02).
+- Do:
+  - One rule, judged by the server (`server/lib/password.js`) and repeated
+    on the register page (`client/src/utils/passwordRule.js`): at least
+    8 characters, a letter and a number, symbols allowed, at most 72 bytes
+    (bcrypt ignores the rest).
+  - Login checks only that a password was typed.
+  - Register and login refuse values that are not text (422, not 500).
+  - `server/scripts/makeAdmin.js <email> [--remove]`: gives or takes the
+    admin role. Writes an audit log entry. The person registers first,
+    then refreshes the page after the script runs.
+- Check: server and client unit tests for the rule; API checks; the script
+  tested on the real database (grant, already admin, remove).
+
 ---
 
 ## Phase 3 — Live events and alerts (P1)
