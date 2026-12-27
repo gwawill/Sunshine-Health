@@ -1,7 +1,9 @@
 import prisma from "../lib/db.js";
 
 // How long we wait for the database before we call it "down".
-const DB_CHECK_TIMEOUT_MS = 3000;
+// The very first connection to Supabase can take over 3 seconds
+// (it sets up the encrypted link), so we allow 5.
+const DB_CHECK_TIMEOUT_MS = 5000;
 
 // Runs a tiny query. Returns "up" or "down".
 const checkDatabase = async () => {

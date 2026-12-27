@@ -75,6 +75,34 @@ model Booking {
   @@index([userId])
 }
 
+// A record of sensitive actions (design 5.10). Insert only:
+// a database trigger blocks every change and delete.
+// No PHI, no prompt text, no LLM answer text.
+// actorId has no foreign key on purpose: deleting a user must not
+// touch the log, and the trigger would block it anyway.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  at         DateTime @default(now()) @db.Timestamptz
+  // Empty for "system".
+  actorId    String?  @db.Uuid
+  // patient / doctor / admin / system
+  actorRole  String
+  // For example "llm.session_analysis" or "plan.approve".
+  action     String
+  targetType String?
+  targetId   String?  @db.Uuid
+  // For LLM calls.
+  provider   String?
+  model      String?
+  // How many PHI items were removed before an LLM call.
+  redactions Int?
+  // ok / error
+  outcome    String   @default("ok")
+  durationMs Int?
+
+  @@index([at])
+}
+
 // An in-app notification. Replaces the two arrays on the old user record.
 model Notification {
   id          String   @id @default(uuid()) @db.Uuid

@@ -3,7 +3,7 @@
 // with a clear message instead of failing later.
 
 // Keys the api server cannot run without.
-export const SERVER_KEYS = ["DATABASE_URL", "JWT_SECRET"];
+export const SERVER_KEYS = ["DATABASE_URL", "JWT_SECRET", "DATA_ENCRYPTION_KEY"];
 
 // Returns the keys that are missing or empty.
 export const findMissingEnv = (keys, env = process.env) =>

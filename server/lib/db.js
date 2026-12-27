@@ -7,6 +7,7 @@ import "dotenv/config";
 import fs from "fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.ts";
+import { fieldEncryption } from "./fieldCrypto.js";
 
 // Health data must travel encrypted (spec rule A3).
 // If DATABASE_CA_CERT points to Supabase's certificate file, we also check
@@ -22,6 +23,7 @@ const adapter = new PrismaPg({
   ssl,
 });
 
-const prisma = new PrismaClient({ adapter });
+// Marked fields are encrypted on save and decrypted on read (design 7.3).
+const prisma = new PrismaClient({ adapter }).$extends(fieldEncryption());
 
 export default prisma;

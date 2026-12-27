@@ -2,31 +2,42 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { findMissingEnv, checkEnv, SERVER_KEYS } from "../config/env.js";
 
+const FULL_ENV = {
+  DATABASE_URL: "postgresql://x",
+  JWT_SECRET: "secret",
+  DATA_ENCRYPTION_KEY: "key",
+};
+
 test("finds no missing keys when all are set", () => {
-  const env = { DATABASE_URL: "postgresql://x", JWT_SECRET: "secret" };
-  assert.deepEqual(findMissingEnv(SERVER_KEYS, env), []);
+  assert.deepEqual(findMissingEnv(SERVER_KEYS, FULL_ENV), []);
 });
 
 test("finds a key that is not set", () => {
-  const env = { DATABASE_URL: "postgresql://x" };
+  const env = { ...FULL_ENV };
+  delete env.JWT_SECRET;
   assert.deepEqual(findMissingEnv(SERVER_KEYS, env), ["JWT_SECRET"]);
 });
 
 test("treats an empty or blank value as missing", () => {
-  const env = { DATABASE_URL: "", JWT_SECRET: "   " };
+  const env = { ...FULL_ENV, DATABASE_URL: "", JWT_SECRET: "   " };
   assert.deepEqual(findMissingEnv(SERVER_KEYS, env), [
     "DATABASE_URL",
     "JWT_SECRET",
   ]);
 });
 
+test("the encryption key is required", () => {
+  const env = { ...FULL_ENV };
+  delete env.DATA_ENCRYPTION_KEY;
+  assert.deepEqual(findMissingEnv(SERVER_KEYS, env), ["DATA_ENCRYPTION_KEY"]);
+});
+
 test("checkEnv passes when all keys are set", () => {
-  const env = { DATABASE_URL: "postgresql://x", JWT_SECRET: "secret" };
-  assert.doesNotThrow(() => checkEnv(SERVER_KEYS, env));
+  assert.doesNotThrow(() => checkEnv(SERVER_KEYS, FULL_ENV));
 });
 
 test("checkEnv names every missing key in one error", () => {
   assert.throws(() => checkEnv(SERVER_KEYS, {}), {
-    message: /DATABASE_URL, JWT_SECRET/,
+    message: /DATABASE_URL, JWT_SECRET, DATA_ENCRYPTION_KEY/,
   });
 });
