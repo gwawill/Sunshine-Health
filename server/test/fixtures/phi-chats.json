@@ -1,0 +1,136 @@
+{
+  "_about": "Fake chats for the PHI removal test (spec SC-005). Every name, number and address here is made up. 'mustRemove': none of these may be left after redaction. 'mustKeep': normal words that must stay.",
+  "chats": [
+    {
+      "title": "Known details of the patient and doctor",
+      "known": {
+        "patient": {
+          "name": "William Jonsson",
+          "email": "will.jonsson@example.com"
+        },
+        "doctor": {
+          "firstName": "Ann",
+          "lastName": "Leeford",
+          "phoneNumber": "5550100",
+          "website": "https://www.leeford-care.io",
+          "address": "1 Harbor Lane"
+        }
+      },
+      "messages": [
+        "Hi Dr Leeford, it's William here.",
+        "Hello William, thanks for joining. How have you been sleeping?",
+        "Badly. Jonsson family stuff again. You can email me at will.jonsson@example.com.",
+        "Of course. You can also call my office on 555-0100 or see leeford-care.io for the forms.",
+        "Is the clinic still at 1 Harbor  Lane?",
+        "Yes. Ann will be there on Tuesday. My annual leave starts later."
+      ],
+      "mustRemove": [
+        "Leeford",
+        "William",
+        "Jonsson",
+        "will.jonsson@example.com",
+        "555-0100",
+        "leeford-care.io",
+        "Harbor",
+        "Ann will"
+      ],
+      "mustKeep": [
+        "sleeping",
+        "Badly",
+        "family stuff",
+        "clinic",
+        "annual leave",
+        "Tuesday"
+      ]
+    },
+    {
+      "title": "Details we did not know in advance",
+      "known": {
+        "patient": {
+          "name": "Priya Raman"
+        },
+        "doctor": {
+          "firstName": "Tom",
+          "lastName": "Okafor"
+        }
+      },
+      "messages": [
+        "My sister Daniela said I should talk to you.",
+        "My boss is Kevin and he keeps emailing me at night on k.ross@workplace.org.",
+        "My new number is (212) 555-0148, the old one was +1 646 555 0199.",
+        "I moved to 742 Evergreen Terrace, Springfield 49007 last month.",
+        "My insurance number is 123-45-6789 and the record number is 88231047.",
+        "It started on 03/14/2026, or maybe March 14th, 2026. Also 2026-02-01.",
+        "I saw Dr. Marquez at the walk-in clinic, see https://walkin.example.net/doctors/marquez",
+        "My name is Sofia, by the way. Please call me Sofi.",
+        "The server at 192.168.10.24 kept logging me out of the portal."
+      ],
+      "mustRemove": [
+        "Daniela",
+        "Kevin",
+        "k.ross@workplace.org",
+        "555-0148",
+        "646 555 0199",
+        "742 Evergreen",
+        "49007",
+        "123-45-6789",
+        "88231047",
+        "03/14/2026",
+        "March 14th",
+        "2026-02-01",
+        "Marquez",
+        "walkin.example.net",
+        "Sofia",
+        "Sofi",
+        "192.168.10.24",
+        "Springfield"
+      ],
+      "mustKeep": [
+        "talk to you",
+        "keeps emailing me at night",
+        "My new number is",
+        "last month",
+        "walk-in clinic",
+        "by the way",
+        "logging me out"
+      ]
+    },
+    {
+      "title": "Normal clinical talk must stay readable",
+      "known": {
+        "patient": {
+          "name": "Grace Hope"
+        },
+        "doctor": {
+          "firstName": "Will",
+          "lastName": "May"
+        }
+      },
+      "messages": [
+        "My PHQ-9 was 14 last time and the GAD-7 was 9.",
+        "I sleep about 5 hours and wake up 3 or 4 times a night.",
+        "I may try the breathing exercise twice a day for 10 minutes.",
+        "Call me tomorrow if you can, I will be home after 6.",
+        "I feel hopeless some days, but my mood is a bit better this week.",
+        "Will said the plan is fine, and Grace agreed with him."
+      ],
+      "mustRemove": [
+        "Will said",
+        "Grace agreed"
+      ],
+      "mustKeep": [
+        "PHQ-9 was 14",
+        "GAD-7 was 9",
+        "about 5 hours",
+        "3 or 4 times a night",
+        "breathing exercise twice a day for 10 minutes",
+        "Call me tomorrow",
+        "after 6",
+        "hopeless some days",
+        "a bit better this week",
+        "I may try",
+        "I will be home"
+      ]
+    }
+  ]
+}

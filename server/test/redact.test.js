@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { redact, redactAll, TAGS } from "../lib/redact.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const { chats } = JSON.parse(fs.readFileSync(path.join(here, "fixtures/phi-chats.json"), "utf8"));
+
+// ---- The fake chats (spec SC-005): no PHI may get through ----
+for (const chat of chats) {
+  test(`fixture: ${chat.title}`, () => {
+    const { texts, count } = redactAll(chat.messages, chat.known);
+    const all = texts.join("\n");
+    for (const phi of chat.mustRemove) {
+      assert.ok(!all.toLowerCase().includes(phi.toLowerCase()), `PHI left in the text: "${phi}"\n---\n${all}`);
+    }
+    for (const word of chat.mustKeep) {
+      assert.ok(all.includes(word), `Normal words were removed: "${word}"\n---\n${all}`);
+    }
+    if (chat.mustRemove.length > 0) assert.ok(count >= chat.mustRemove.length, `count ${count}`);
+  });
+}
+
+// ---- Each rule on its own ----
+test("known names become [PATIENT] and [DOCTOR], whole words only", () => {
+  const known = { patient: { name: "Ann Smith" }, doctor: { firstName: "Bob", lastName: "Stone" } };
+  const r = redact("Ann told Dr Stone about her Annual review. Bob agreed. Smithfield is far.", known);
+  assert.equal(r.text, "[PATIENT] told Dr [DOCTOR] about her Annual review. [DOCTOR] agreed. Smithfield is far.");
+  assert.equal(r.count, 3);
+});
+
+test("names in lower case are found too", () => {
+  const r = redact("william said hi", { patient: { name: "William" } });
+  assert.equal(r.text, `${TAGS.PATIENT} said hi`);
+});
+
+test("a known phone number is found with any separators", () => {
+  const known = { doctor: { phoneNumber: "2125550148" } };
+  for (const phone of ["2125550148", "212-555-0148", "(212) 555 0148", "212.555.0148"]) {
+    assert.ok(!redact(`call ${phone} now`, known).text.includes("0148"), phone);
+  }
+});
+
+test("emails, links and IP addresses", () => {
+  const r = redact("mail a.b@mail.co.uk or see www.site.org/x and 10.0.0.1");
+  assert.equal(r.text, `mail ${TAGS.EMAIL} or see ${TAGS.URL} and ${TAGS.IP}`);
+});
+
+test("dates in several forms", () => {
+  for (const d of ["2026-12-27", "27/12/2026", "12-27-26", "27 December 2026", "December 27th, 2026", "3rd of May"]) {
+    assert.equal(redact(`on ${d} I felt low`).text, `on ${TAGS.DATE} I felt low`, d);
+  }
+});
+
+test("ID numbers, zip codes and street addresses", () => {
+  assert.equal(redact("ssn 123-45-6789").text, `ssn ${TAGS.ID}`);
+  assert.equal(redact("zip 90210").text, `zip ${TAGS.ZIP}`);
+  assert.equal(redact("I live at 12 Oak Street now").text, `I live at ${TAGS.ADDRESS} now`);
+});
+
+test("names after clue words; the clue word stays", () => {
+  assert.equal(redact("my sister Anna is kind").text, `my sister ${TAGS.NAME} is kind`);
+  assert.equal(redact("My boss is Kevin").text, `My boss is ${TAGS.NAME}`);
+  assert.equal(redact("I saw Mrs. Patel").text, `I saw Mrs. ${TAGS.NAME}`);
+  assert.equal(redact("call me Sam").text, `call me ${TAGS.NAME}`);
+});
+
+test("no clue word and no capital: normal words stay", () => {
+  for (const s of ["call me tomorrow", "my sister is kind", "this is Monday", "I slept 5 hours", "PHQ-9 was 14"]) {
+    assert.equal(redact(s).text, s, s);
+  }
+});
+
+test("the count adds up across many texts", () => {
+  const r = redactAll(["a@b.co", "fine", "call 555-123-4567"]);
+  assert.deepEqual(r.texts, [TAGS.EMAIL, "fine", `call ${TAGS.PHONE}`]);
+  assert.equal(r.count, 2);
+});
+
+test("odd input never throws", () => {
+  for (const input of [undefined, null, 42, {}, ""]) {
+    assert.deepEqual(redact(input), { text: "", count: 0 });
+  }
+  assert.deepEqual(redact("hello", { patient: { name: "" }, doctor: {} }), { text: "hello", count: 0 });
+  assert.equal(redact("a (b) [c] *d*", { patient: { name: "(b)" } }).text.includes("[c]"), true, "special characters in names are safe");
+});
