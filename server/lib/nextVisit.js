@@ -1,0 +1,251 @@
+// The next visit (spec story 9, FR-022, task T19).
+//
+//   Follow-up: the doctor books the next visit with themselves.
+//              It starts "approved". The patient is told.
+//   Referral:  the doctor books a visit with another doctor.
+//              It starts "pending" and unconfirmed. The new doctor sees it
+//              only after the patient confirms it.
+//   Questions: PHQ-9 and GAD-7 must be less than 14 days old at the visit.
+//              If the patient's answers will be too old, the booking has no
+//              assessment until the patient fills them in again.
+//
+// Both kinds check that the doctor and the patient are free at that time.
+
+import moment from "moment";
+import { windowFromForm, InvalidTimeError } from "./appointmentTime.js";
+import { NOTIFICATION_PATHS } from "./notificationPaths.js";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTIVE = ["pending", "approved"];
+const MAX_DAYS_AHEAD = 365;
+
+// Something the user must fix, or cannot do now. Controllers send "status".
+export class NextVisitError extends Error {
+  constructor(message, status = 422) {
+    super(message);
+    this.name = "NextVisitError";
+    this.status = status;
+  }
+}
+
+const isId = (value) => UUID_PATTERN.test(String(value));
+
+// The real start and end, from the form's "DD-MM-YYYY" and "HH:mm".
+// Must be in the future and within a year.
+export const readVisitTime = ({ date, time } = {}, now = new Date()) => {
+  let window;
+  try {
+    window = windowFromForm(String(date ?? ""), String(time ?? ""));
+  } catch (err) {
+    if (err instanceof InvalidTimeError) throw new NextVisitError(err.message);
+    throw err;
+  }
+  if (window.startAt <= now) throw new NextVisitError("Please pick a time in the future.");
+  if (window.startAt - now > MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000) {
+    throw new NextVisitError("Please pick a time within the next year.");
+  }
+  // The old text fields, in the same format the old booking code saves.
+  const legacy = {
+    date: moment(date, "DD-MM-YYYY").toISOString(),
+    time: moment(time, "HH:mm").toISOString(),
+  };
+  return { ...window, ...legacy };
+};
+
+// Is anything else booked for this doctor or this patient at that time?
+// Only pending and approved bookings count. Two visits overlap if one
+// starts before the other ends.
+export const isSlotFree = async (db, { doctorId, patientId, startAt, endAt }) =>
+  (await db.booking.count({
+    where: {
+      status: { in: ACTIVE },
+      OR: [{ doctorId }, { userId: patientId }],
+      startAt: { lt: endAt },
+      endAt: { gt: startAt },
+    },
+  })) === 0;
+
+// The patient's newest assessment that is still valid at the visit, or null.
+const assessmentValidAt = (db, patientId, startAt) =>
+  db.assessment.findFirst({
+    where: { patientId, validUntil: { gte: startAt } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+
+// The visit the doctor is booking from. Must be theirs and already over.
+const loadSourceVisit = async (db, bookingId, doctorUserId) => {
+  const source = isId(bookingId)
+    ? await db.booking.findUnique({
+        where: { id: bookingId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          doctorId: true,
+          doctor: { select: { userId: true, firstName: true, lastName: true } },
+        },
+      })
+    : null;
+  if (!source) throw new NextVisitError("Booking not found.", 404);
+  if (source.doctor.userId !== doctorUserId) {
+    throw new NextVisitError("You can only book the next visit for your own patients.", 403);
+  }
+  if (!["completed", "missed"].includes(source.status)) {
+    throw new NextVisitError("You can book the next visit once this visit is over.", 409);
+  }
+  const open = await db.booking.count({
+    where: { status: { in: ACTIVE }, OR: [{ followUpOfId: source.id }, { referredFromId: source.id }] },
+  });
+  if (open > 0) throw new NextVisitError("A next visit is already booked from this appointment.", 409);
+  return source;
+};
+
+// Saves the new booking and the patient's notification together. The
+// time check runs inside the same transaction, at the strictest level, so
+// two people cannot take the same time at once.
+const saveVisit = async (db, { doctorId, patientId, when, data, notification }) => {
+  try {
+    return await db.$transaction(
+      async (tx) => {
+        if (!(await isSlotFree(tx, { doctorId, patientId, startAt: when.startAt, endAt: when.endAt }))) {
+          throw new NextVisitError("That time is not free for the doctor or the patient. Please pick another time.", 409);
+        }
+        const assessment = await assessmentValidAt(tx, patientId, when.startAt);
+        const booking = await tx.booking.create({
+          data: {
+            userId: patientId,
+            doctorId,
+            date: when.date,
+            time: when.time,
+            startAt: when.startAt,
+            endAt: when.endAt,
+            assessmentId: assessment?.id ?? null,
+            ...data,
+          },
+          select: { id: true, status: true, startAt: true, endAt: true, assessmentId: true, referralConfirmed: true },
+        });
+        await tx.notification.create({ data: notification });
+        return booking;
+      },
+      { isolationLevel: "Serializable" }
+    );
+  } catch (err) {
+    // P2034: another booking for the same time won the race.
+    if (err?.code === "P2034") throw new NextVisitError("That time was just taken. Please pick another time.", 409);
+    throw err;
+  }
+};
+
+const when = (startAt) => moment(startAt).format("DD-MM-YYYY [at] HH:mm");
+
+// The doctor books the next visit with themselves. Starts approved.
+export const bookFollowUp = async ({ db, bookingId, doctorUserId, body, clock = () => new Date() }) => {
+  const source = await loadSourceVisit(db, bookingId, doctorUserId);
+  const visit = readVisitTime(body, clock());
+  return saveVisit(db, {
+    doctorId: source.doctorId,
+    patientId: source.userId,
+    when: visit,
+    data: { status: "approved", followUpOfId: source.id },
+    notification: {
+      userId: source.userId,
+      type: "follow-up-booked",
+      message: `Your doctor booked your next appointment for ${when(visit.startAt)}.`,
+      onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
+    },
+  });
+};
+
+// The doctor refers the patient to another doctor. Starts pending and
+// unconfirmed. Body: { doctorId, date, time }
+export const referPatient = async ({ db, bookingId, doctorUserId, body, clock = () => new Date() }) => {
+  const source = await loadSourceVisit(db, bookingId, doctorUserId);
+  const target = isId(body?.doctorId)
+    ? await db.doctor.findUnique({
+        where: { id: body.doctorId },
+        select: { id: true, userId: true, status: true, firstName: true, lastName: true, specialization: true },
+      })
+    : null;
+  if (!target || target.status !== "approved") throw new NextVisitError("Please pick an approved doctor.", 422);
+  if (target.id === source.doctorId) throw new NextVisitError("To see the patient yourself, book a follow-up.", 422);
+  if (target.userId === source.userId) throw new NextVisitError("A patient cannot be referred to themselves.", 422);
+  const visit = readVisitTime(body, clock());
+  return saveVisit(db, {
+    doctorId: target.id,
+    patientId: source.userId,
+    when: visit,
+    data: { status: "pending", referredFromId: source.id, referralConfirmed: false },
+    notification: {
+      userId: source.userId,
+      type: "referral-made",
+      message: `Dr. ${source.doctor.firstName} ${source.doctor.lastName} referred you to Dr. ${target.firstName} ${target.lastName} (${target.specialization}) for ${when(visit.startAt)}. Please confirm it in your appointments.`,
+      onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
+    },
+  });
+};
+
+// A patient's own booking, still to come.
+const loadOwnUpcoming = async (db, bookingId, patientId, now) => {
+  const booking = isId(bookingId)
+    ? await db.booking.findUnique({
+        where: { id: bookingId },
+        select: { id: true, userId: true, status: true, startAt: true, referralConfirmed: true, doctor: { select: { userId: true } } },
+      })
+    : null;
+  // Same answer for "not found" and "not yours".
+  if (!booking || booking.userId !== patientId) throw new NextVisitError("Booking not found.", 404);
+  if (!ACTIVE.includes(booking.status) || !booking.startAt || booking.startAt <= now) {
+    throw new NextVisitError("This appointment is no longer open.", 409);
+  }
+  return booking;
+};
+
+// The patient confirms a referral. Then the new doctor sees it as a normal
+// pending request, and accepts or rejects it.
+export const confirmReferral = async ({ db, bookingId, patientId, clock = () => new Date() }) => {
+  const booking = await loadOwnUpcoming(db, bookingId, patientId, clock());
+  if (booking.referralConfirmed !== false) throw new NextVisitError("There is no referral to confirm here.", 409);
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.booking.updateMany({
+      where: { id: booking.id, referralConfirmed: false, status: "pending" },
+      data: { referralConfirmed: true },
+    });
+    if (count === 0) throw new NextVisitError("There is no referral to confirm here.", 409);
+    await tx.notification.create({
+      data: {
+        userId: booking.doctor.userId,
+        type: "New-Booking-Request",
+        message: "A new appointment booking request from a referred patient.",
+        onClickPath: NOTIFICATION_PATHS.DOCTOR_APPOINTMENTS,
+      },
+    });
+    return { id: booking.id, referralConfirmed: true };
+  });
+};
+
+// The patient adds fresh answers to an upcoming booking. They must still
+// be valid (less than 14 days old) at the visit.
+export const attachAssessment = async ({ db, bookingId, patientId, assessmentId, clock = () => new Date() }) => {
+  const booking = await loadOwnUpcoming(db, bookingId, patientId, clock());
+  const assessment = isId(assessmentId)
+    ? await db.assessment.findFirst({ where: { id: assessmentId, patientId }, select: { id: true, validUntil: true } })
+    : null;
+  if (!assessment) throw new NextVisitError("Please fill in the questions first.", 422);
+  if (assessment.validUntil < booking.startAt) {
+    throw new NextVisitError(
+      `These answers will be too old by your visit. Please answer again from ${moment(booking.startAt).subtract(14, "days").format("DD-MM-YYYY")}.`,
+      422
+    );
+  }
+  await db.booking.update({ where: { id: booking.id }, data: { assessmentId: assessment.id } });
+  return { id: booking.id, assessmentId: assessment.id };
+};
+
+// For the lists: does this booking need fresh answers before the visit?
+export const needsQuestions = (booking, now = new Date()) =>
+  ACTIVE.includes(booking.status) &&
+  Boolean(booking.startAt) &&
+  new Date(booking.startAt) > now &&
+  (!booking.assessment || new Date(booking.assessment.validUntil) < new Date(booking.startAt));

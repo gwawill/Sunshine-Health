@@ -143,7 +143,8 @@ export const getDoctorAppointments = async (req, res) => {
 
     //Get appointments
     const doctorAppointments = await prisma.booking.findMany({
-      where: { doctorId: doctor.id },
+      //An unconfirmed referral is not shown until the patient confirms it (T19).
+      where: { doctorId: doctor.id, OR: [{ referralConfirmed: null }, { referralConfirmed: true }] },
       include: {
         doctor: true,
         user: true,
@@ -202,7 +203,7 @@ export const updateAppointmentStatus = async (req, res) => {
       where: { userId: req.userId },
       select: { id: true },
     });
-    if (!doctor || doctor.id !== appointment.doctorId) {
+    if (!doctor || doctor.id !== appointment.doctorId || appointment.referralConfirmed === false) {
       return res.status(403).json({
         success: false,
         message: "You can only change your own appointments.",

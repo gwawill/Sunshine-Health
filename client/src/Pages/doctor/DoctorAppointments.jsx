@@ -4,10 +4,11 @@ import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
 import { getDoctorAppointments, updateAppointmentStatus } from "../../api/api";
 import moment from "moment";
-import { Table } from "antd";
+import { Table, Tag } from "antd";
 import toast from "react-hot-toast";
 import AssessmentBadge from "../../components/care/AssessmentBadge";
 import ChatLink from "../../components/care/ChatLink";
+import PatientPlanButton from "../../components/care/PatientPlanButton";
 
 const DoctorAppointments = () => {
   const [appointments, setAppointments] = useState([]);
@@ -80,6 +81,13 @@ const DoctorAppointments = () => {
     {
       title: "Status",
       dataIndex: "status",
+      render: (text, record) => (
+        <span>
+          {text}
+          {record.followUpOfId && <Tag className="ms-2" color="green">Follow-up</Tag>}
+          {record.referredFromId && <Tag className="ms-2" color="purple">Referral</Tag>}
+        </span>
+      ),
     },
     {
       title: "Actions",
@@ -102,6 +110,7 @@ const DoctorAppointments = () => {
               </button>
             </div>
           )}
+          <PatientPlanButton bookingId={record._id} />
           <ChatLink booking={record} />
         </div>
       ),

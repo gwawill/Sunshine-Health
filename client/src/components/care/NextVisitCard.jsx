@@ -1,0 +1,122 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
+import { Button, Input, Radio, Select, Tag } from "antd";
+import moment from "moment";
+import toast from "react-hot-toast";
+import { getAllApprovedDoctors } from "../../api/api";
+import { bookFollowUp, referPatient } from "../../api/care";
+
+// On the review page, after approval: the doctor books the next visit
+// with themselves, or refers the patient to another doctor (spec story 9).
+
+const STATUS_COLOURS = { pending: "gold", approved: "green", rejected: "red", completed: "blue", missed: "default" };
+
+const VisitLine = ({ v }) => (
+  <li className="mb-1">
+    {v.kind === "follow-up" ? "Follow-up" : `Referral to Dr. ${v.doctor.firstName} ${v.doctor.lastName} (${v.doctor.specialization})`}{" "}
+    on <b>{moment(v.startAt).format("DD-MM-YYYY HH:mm")}</b>{" "}
+    <Tag color={STATUS_COLOURS[v.status]}>{v.status}</Tag>
+    {v.referralConfirmed === false && <Tag>waiting for the patient</Tag>}
+  </li>
+);
+
+// bookingId: the visit that is over. nextVisits: already booked from it.
+// suggestedDate: "YYYY-MM-DD", from the approved plan.
+const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
+  const { user } = useSelector((state) => state.user);
+  const [kind, setKind] = useState("follow-up");
+  const [date, setDate] = useState(suggestedDate ?? "");
+  const [time, setTime] = useState("10:00");
+  const [doctors, setDoctors] = useState([]);
+  const [specialization, setSpecialization] = useState(null);
+  const [doctorId, setDoctorId] = useState(null);
+  const [sending, setSending] = useState(false);
+
+  const open = nextVisits.some((v) => v.status === "pending" || v.status === "approved");
+
+  useEffect(() => {
+    if (kind !== "referral" || doctors.length > 0) return;
+    getAllApprovedDoctors()
+      // Not the doctor themselves.
+      .then((res) => setDoctors(res.data.filter((d) => d.userId !== user?._id)))
+      .catch(() => toast.error("Could not load the doctors."));
+  }, [kind, doctors.length, user]);
+
+  const specializations = useMemo(() => [...new Set(doctors.map((d) => d.specialization))].sort(), [doctors]);
+  const matching = doctors.filter((d) => d.specialization === specialization);
+
+  const handleBook = async () => {
+    const visit = { date: moment(date, "YYYY-MM-DD").format("DD-MM-YYYY"), time };
+    try {
+      setSending(true);
+      const res = kind === "follow-up" ? await bookFollowUp(bookingId, visit) : await referPatient(bookingId, { ...visit, doctorId });
+      toast.success(res.message);
+      onBooked();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not book the next visit.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="card p-3 mb-3">
+      <h4>Next visit</h4>
+      {nextVisits.length > 0 && (
+        <ul className="mb-2">
+          {nextVisits.map((v) => (
+            <VisitLine key={v.id} v={v} />
+          ))}
+        </ul>
+      )}
+      {open ? (
+        <p className="text-muted mb-0">The next visit is booked.</p>
+      ) : (
+        <>
+          <Radio.Group value={kind} onChange={(e) => setKind(e.target.value)} className="mb-3">
+            <Radio.Button value="follow-up">Follow-up with me</Radio.Button>
+            <Radio.Button value="referral">Refer to another doctor</Radio.Button>
+          </Radio.Group>
+
+          {kind === "referral" && (
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <Select
+                placeholder="Specialization"
+                style={{ minWidth: 200 }}
+                value={specialization}
+                onChange={(v) => {
+                  setSpecialization(v);
+                  setDoctorId(null);
+                }}
+                options={specializations.map((s) => ({ value: s, label: s }))}
+              />
+              <Select
+                placeholder="Doctor"
+                style={{ minWidth: 220 }}
+                value={doctorId}
+                disabled={!specialization}
+                onChange={setDoctorId}
+                options={matching.map((d) => ({ value: d._id, label: `Dr. ${d.firstName} ${d.lastName}` }))}
+              />
+            </div>
+          )}
+
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            <Input type="date" style={{ maxWidth: 180 }} value={date} min={moment().format("YYYY-MM-DD")} onChange={(e) => setDate(e.target.value)} />
+            <Input type="time" style={{ maxWidth: 130 }} value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          <p className="text-muted">
+            {kind === "follow-up"
+              ? "The visit is booked as approved, and the patient is told."
+              : "The patient confirms first. Then the new doctor sees the request."}
+          </p>
+          <Button type="primary" loading={sending} disabled={!date || !time || (kind === "referral" && !doctorId)} onClick={handleBook}>
+            {kind === "follow-up" ? "Book follow-up" : "Make referral"}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default NextVisitCard;

@@ -11,6 +11,7 @@ import {
 import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
 import { passwordProblem, hashPassword } from "../lib/password.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
+import { needsQuestions } from "../lib/nextVisit.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -483,7 +484,7 @@ export const userAppointments = async (req, res) => {
   try {
     const appointments = await prisma.booking.findMany({
       where: { userId: req.body.userId },
-      include: { doctor: true, user: true },
+      include: { doctor: true, user: true, assessment: { select: { id: true, validUntil: true } } },
       orderBy: { createdAt: "asc" },
     });
 
@@ -491,7 +492,8 @@ export const userAppointments = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "User Appointments Fetched Successfully!",
-      data: appointments.map(legacyBooking),
+      //needsQuestions: the answers will be too old at the visit (T19)
+      data: appointments.map((b) => ({ ...legacyBooking(b), needsQuestions: needsQuestions(b) })),
     });
   } catch (err) {
     return res.status(500).json({

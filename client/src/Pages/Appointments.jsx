@@ -4,8 +4,11 @@ import { getUserAppointments } from "../api/api";
 import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import moment from "moment";
-import { Table } from "antd";
+import { Button, Popconfirm, Table, Tag } from "antd";
+import toast from "react-hot-toast";
 import ChatLink from "../components/care/ChatLink";
+import BookingQuestions from "../components/care/BookingQuestions";
+import { confirmReferral } from "../api/care";
 
 const Appointments = () => {
   const [appointments, setAppointments] = useState([]);
@@ -28,6 +31,17 @@ const Appointments = () => {
     fetchUserAppointments();
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
+
+  // Confirm a referral (T19). Then the new doctor sees the request.
+  const handleConfirm = async (record) => {
+    try {
+      const res = await confirmReferral(record._id);
+      toast.success(res.message);
+      fetchUserAppointments();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not confirm.");
+    }
+  };
 
   //Create antd table
   const columns = [
@@ -68,6 +82,32 @@ const Appointments = () => {
     {
       title: "Status",
       dataIndex: "status",
+      render: (text, record) => (
+        <span>
+          {text}
+          {record.followUpOfId && <Tag className="ms-2" color="green">Follow-up</Tag>}
+          {record.referredFromId && <Tag className="ms-2" color="purple">Referral</Tag>}
+        </span>
+      ),
+    },
+    {
+      title: "Actions",
+      dataIndex: "actions",
+      render: (text, record) => (
+        <div className="d-flex flex-column gap-1 align-items-start">
+          {record.referralConfirmed === false && record.status === "pending" && (
+            <Popconfirm
+              title="Confirm this referral?"
+              description="The new doctor will then see your request."
+              okText="Confirm"
+              onConfirm={() => handleConfirm(record)}
+            >
+              <Button size="small" type="primary">Confirm referral</Button>
+            </Popconfirm>
+          )}
+          {record.needsQuestions && <BookingQuestions booking={record} onDone={fetchUserAppointments} />}
+        </div>
+      ),
     },
     {
       title: "Chat",

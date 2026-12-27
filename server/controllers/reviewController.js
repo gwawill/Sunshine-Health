@@ -15,6 +15,14 @@ const myDoctorId = async (userId) =>
 
 // One analysis, only if it belongs to this doctor. Same answer for
 // "not found" and "not yours": no hints to strangers.
+const NEXT_VISIT_SELECT = {
+  id: true,
+  status: true,
+  startAt: true,
+  referralConfirmed: true,
+  doctor: { select: { firstName: true, lastName: true, specialization: true } },
+};
+
 const loadOwnAnalysis = async (req) => {
   const { id } = req.params;
   if (!UUID_PATTERN.test(String(id))) return null;
@@ -23,7 +31,19 @@ const loadOwnAnalysis = async (req) => {
   const analysis = await prisma.sessionAnalysis.findUnique({
     where: { id },
     include: {
-      booking: { select: { id: true, date: true, time: true, startAt: true, assessment: { select: DOCTOR_SUMMARY_SELECT } } },
+      booking: {
+        select: {
+          id: true,
+          date: true,
+          time: true,
+          startAt: true,
+          status: true,
+          assessment: { select: DOCTOR_SUMMARY_SELECT },
+          // The next visits booked from this one (T19).
+          followUps: { select: NEXT_VISIT_SELECT },
+          referrals: { select: NEXT_VISIT_SELECT },
+        },
+      },
       patient: { select: { id: true, name: true } },
       plans: { select: { id: true, version: true } },
     },
@@ -94,7 +114,8 @@ export const getAnalysis = async (req, res) => {
         reviewSummary: a.reviewSummary,
         riskMark: a.riskMark,
         reviewedAt: a.reviewedAt,
-        booking: { id: a.booking.id, startAt: a.booking.startAt },
+        booking: { id: a.booking.id, startAt: a.booking.startAt, status: a.booking.status },
+        nextVisits: [...a.booking.followUps.map((b) => ({ ...b, kind: "follow-up" })), ...a.booking.referrals.map((b) => ({ ...b, kind: "referral" }))],
         patient: { name: a.patient.name },
         assessment: a.booking.assessment,
         // The plan this review made (after approval), or the current plan

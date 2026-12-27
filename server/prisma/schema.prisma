@@ -84,17 +84,29 @@ model Booking {
 
   // ---- Added in T07 (design 5.3). Optional, so old bookings still load. ----
   // The assessment used for this booking.
-  assessmentId String?          @db.Uuid
-  assessment   Assessment?      @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
+  assessmentId      String?          @db.Uuid
+  assessment        Assessment?      @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
   // The real start and end time, in UTC. Built from date + time.
-  startAt      DateTime?        @db.Timestamptz
-  endAt        DateTime?        @db.Timestamptz
+  startAt           DateTime?        @db.Timestamptz
+  endAt             DateTime?        @db.Timestamptz
   // ---- Added in T10: how the chat ended. ----
-  chatEndedAt  DateTime?        @db.Timestamptz
+  chatEndedAt       DateTime?        @db.Timestamptz
   // doctor / timeout
-  chatEndedBy  String?
-  chatMessages ChatMessage[]
-  analysis     SessionAnalysis?
+  chatEndedBy       String?
+  chatMessages      ChatMessage[]
+  analysis          SessionAnalysis?
+  // ---- Added in T19: the next visit (spec story 9). ----
+  // The visit this follow-up comes after (booked by the doctor, starts approved).
+  followUpOfId      String?          @db.Uuid
+  followUpOf        Booking?         @relation("FollowUp", fields: [followUpOfId], references: [id], onDelete: SetNull)
+  followUps         Booking[]        @relation("FollowUp")
+  // The visit this referral comes from (another doctor, starts pending).
+  referredFromId    String?          @db.Uuid
+  referredFrom      Booking?         @relation("Referral", fields: [referredFromId], references: [id], onDelete: SetNull)
+  referrals         Booking[]        @relation("Referral")
+  // Only for referrals: false until the patient confirms. The new doctor
+  // sees the booking only after that. null for every other booking.
+  referralConfirmed Boolean?
 
   @@index([doctorId, date, time])
   @@index([userId])

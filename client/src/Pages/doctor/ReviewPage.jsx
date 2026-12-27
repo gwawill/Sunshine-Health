@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { Alert, Button, Input, Popconfirm, Radio, Tag } from "antd";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../../components/Layout";
 import AssessmentBadge from "../../components/care/AssessmentBadge";
+import NextVisitCard from "../../components/care/NextVisitCard";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
 import { getAnalysis, approveAnalysis } from "../../api/care";
 
@@ -44,7 +45,6 @@ const PlanView = ({ plan }) => (
 
 const ReviewPage = () => {
   const { analysisId } = useParams();
-  const navigate = useNavigate();
   const dispatch = useDispatch();
   const [a, setA] = useState(null);
   const [error, setError] = useState("");
@@ -53,30 +53,32 @@ const ReviewPage = () => {
   const [nextDate, setNextDate] = useState("");
   const [riskMark, setRiskMark] = useState(null);
 
+  const load = async () => {
+    try {
+      dispatch(showLoading());
+      const res = await getAnalysis(analysisId);
+      const data = res.data;
+      setA(data);
+      // Fill the form with the AI's draft. Empty if the AI failed.
+      const draft = data.planDraft ?? {};
+      setSummary(data.summary ?? "");
+      setParts({
+        goals: toLines(draft.goals),
+        patientTasks: toLines(draft.patientTasks),
+        careSteps: toLines(draft.careSteps),
+        warningSigns: toLines(draft.warningSigns),
+      });
+      setNextDate(moment().add(draft.nextAppointmentInDays ?? 14, "days").format("YYYY-MM-DD"));
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load this summary.");
+    } finally {
+      dispatch(hideLoading());
+    }
+  };
+
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
-    (async () => {
-      try {
-        dispatch(showLoading());
-        const res = await getAnalysis(analysisId);
-        const data = res.data;
-        setA(data);
-        // Fill the form with the AI's draft. Empty if the AI failed.
-        const draft = data.planDraft ?? {};
-        setSummary(data.summary ?? "");
-        setParts({
-          goals: toLines(draft.goals),
-          patientTasks: toLines(draft.patientTasks),
-          careSteps: toLines(draft.careSteps),
-          warningSigns: toLines(draft.warningSigns),
-        });
-        setNextDate(moment().add(draft.nextAppointmentInDays ?? 14, "days").format("YYYY-MM-DD"));
-      } catch (err) {
-        setError(err.response?.data?.message || "Could not load this summary.");
-      } finally {
-        dispatch(hideLoading());
-      }
-    })();
+    load();
   }, [analysisId]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
@@ -95,7 +97,8 @@ const ReviewPage = () => {
         riskMark: a.riskLevel ? riskMark : null,
       });
       toast.success(res.message);
-      navigate("/doctor/reviews");
+      // Stay here, so the doctor can book the next visit (T19).
+      await load();
     } catch (err) {
       toast.error(err.response?.data?.message || "Could not approve.");
     } finally {
@@ -172,7 +175,7 @@ const ReviewPage = () => {
           />
         )}
 
-        {reviewed ? (
+        {reviewed && (
           <div className="card p-3 mb-3">
             <h4>Approved {moment(a.reviewedAt).format("DD-MM-YYYY HH:mm")}</h4>
             <p style={{ whiteSpace: "pre-wrap" }}>{a.reviewSummary}</p>
@@ -183,7 +186,18 @@ const ReviewPage = () => {
             )}
             {a.approvedPlan && <PlanView plan={a.approvedPlan} />}
           </div>
-        ) : (
+        )}
+
+        {reviewed && ["completed", "missed"].includes(a.booking.status) && (
+          <NextVisitCard
+            bookingId={a.booking.id}
+            nextVisits={a.nextVisits}
+            suggestedDate={a.approvedPlan ? moment(a.approvedPlan.nextAppointmentDate).format("YYYY-MM-DD") : undefined}
+            onBooked={load}
+          />
+        )}
+
+        {!reviewed && (
           <div className="card p-3 mb-3">
             <h4>Your review</h4>
             <label className="fw-bold" htmlFor="summary">Summary</label>

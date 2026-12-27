@@ -10,6 +10,13 @@ import { getChatMessages } from "../controllers/chatController.js";
 import { listAnalyses, getAnalysis, approveAnalysis } from "../controllers/reviewController.js";
 import { getMyPlan, tickTask } from "../controllers/patientPlanController.js";
 import { getCurrentCheckIn, postCheckIn } from "../controllers/checkInController.js";
+import {
+  postFollowUp,
+  postReferral,
+  postConfirmReferral,
+  postBookingAssessment,
+  getBookingPlan,
+} from "../controllers/nextVisitController.js";
 
 // New care routes (design 9.2). Every route needs a login.
 // Each user only ever reads or writes their own records.
@@ -44,5 +51,12 @@ router.post("/plan/tasks/:taskId/done", tickTask);
 //Patient: this week's check-in, and submit it
 router.get("/checkins/current", getCurrentCheckIn);
 router.post("/checkins", postCheckIn);
+
+//The next visit (T19): follow-up, referral, confirm, fresh answers, plan
+router.post("/bookings/:id/follow-up", requireRole("doctor"), postFollowUp);
+router.post("/bookings/:id/referral", requireRole("doctor"), postReferral);
+router.post("/referrals/:bookingId/confirm", postConfirmReferral);
+router.post("/bookings/:id/assessment", postBookingAssessment);
+router.get("/bookings/:id/plan", requireRole("doctor"), getBookingPlan);
 
 export default router;

@@ -89,3 +89,34 @@ export const submitCheckIn = async (answers) => {
   const response = await axios.post("/care/checkins", answers, authHeader());
   return response.data;
 };
+
+// ************* THE NEXT VISIT (T19) **************/
+// visit: { date: "DD-MM-YYYY", time: "HH:mm" }. bookingId: the visit that is over.
+export const bookFollowUp = async (bookingId, visit) => {
+  const response = await axios.post(`/care/bookings/${bookingId}/follow-up`, visit, authHeader());
+  return response.data;
+};
+
+// visit: { doctorId, date: "DD-MM-YYYY", time: "HH:mm" }
+export const referPatient = async (bookingId, visit) => {
+  const response = await axios.post(`/care/bookings/${bookingId}/referral`, visit, authHeader());
+  return response.data;
+};
+
+// Patient: confirm a referral.
+export const confirmReferral = async (bookingId) => {
+  const response = await axios.post(`/care/referrals/${bookingId}/confirm`, {}, authHeader());
+  return response.data;
+};
+
+// Patient: add fresh answers to an upcoming booking.
+export const attachBookingAssessment = async (bookingId, assessmentId) => {
+  const response = await axios.post(`/care/bookings/${bookingId}/assessment`, { assessmentId }, authHeader());
+  return response.data;
+};
+
+// Doctor: the patient's current plan and the booking's scores.
+export const getBookingPlan = async (bookingId) => {
+  const response = await axios.get(`/care/bookings/${bookingId}/plan`, authHeader());
+  return response.data;
+};
