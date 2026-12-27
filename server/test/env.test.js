@@ -6,6 +6,7 @@ const FULL_ENV = {
   DATABASE_URL: "postgresql://x",
   JWT_SECRET: "secret",
   DATA_ENCRYPTION_KEY: "key",
+  RABBITMQ_URL: "amqps://x",
 };
 
 test("finds no missing keys when all are set", () => {
@@ -38,6 +39,6 @@ test("checkEnv passes when all keys are set", () => {
 
 test("checkEnv names every missing key in one error", () => {
   assert.throws(() => checkEnv(SERVER_KEYS, {}), {
-    message: /DATABASE_URL, JWT_SECRET, DATA_ENCRYPTION_KEY/,
+    message: /DATABASE_URL, JWT_SECRET, DATA_ENCRYPTION_KEY, RABBITMQ_URL/,
   });
 });

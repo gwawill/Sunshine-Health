@@ -1,4 +1,5 @@
 import prisma from "../lib/db.js";
+import { queueStatus } from "../lib/queue.js";
 
 // How long we wait for the database before we call it "down".
 // The very first connection to Supabase can take over 3 seconds
@@ -29,13 +30,15 @@ const checkDatabase = async () => {
 // Used by people and by the release script to see if the server is fine.
 // It gives no private details, only "up" or "down".
 export const getHealth = async (req, res) => {
-  const database = await checkDatabase();
-  const ok = database === "up";
+  // Check both at the same time, so a slow one does not add up.
+  const [database, rabbitmq] = await Promise.all([checkDatabase(), queueStatus()]);
+  const ok = database === "up" && rabbitmq === "up";
 
   return res.status(ok ? 200 : 503).json({
     success: ok,
     status: ok ? "ok" : "degraded",
     database,
+    rabbitmq,
     uptimeSeconds: Math.round(process.uptime()),
   });
 };
