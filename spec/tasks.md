@@ -53,7 +53,14 @@ From T08 on, step 3 includes the assessment.
   - Add `GET /api/v1/health`. It reports the database status.
   - Add `"test": "node --test"` to `server/package.json`.
   - Add `server/.env.example`.
-- Check: `npm test` runs. `/api/v1/health` answers. Regression check.
+- Check:
+  - `npm test` runs and passes.
+  - With a missing `.env` key, the server stops with a clear message.
+  - With no database reachable, `/api/v1/health` answers 503 "down"
+    within a few seconds.
+- Not checked here: health "up" and the regression check. Today's app only
+  works with MongoDB, and we no longer use MongoDB (decided 2026-12-27).
+  Both checks run in T02, on PostgreSQL.
 - Spec: rule A1, A8.
 
 ### T02 — Move from MongoDB to PostgreSQL (Supabase)
@@ -81,8 +88,10 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Unit tests for `legacyShape.js`.
 - Check:
   - `npx prisma migrate deploy` works on the development project.
+  - `/api/v1/health` answers 200 "up" (moved here from T01).
   - The Supabase Data API cannot read our tables.
   - The API regression script passes for every feature in rule A1.
+    (This is also T01's regression check.)
   - The old client works with the new server, by hand: every step of
     the regression check.
   - No `mongoose` import is left in `server/`.
