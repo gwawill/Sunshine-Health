@@ -22,7 +22,7 @@ const PROD = llmConfig({ OPENROUTER_API_KEY: "k", OPENROUTER_MODEL: "test-model"
 const quiet = { warn() {}, error() {}, log() {} };
 
 // A small fake database holding one analysis and its chat.
-const makeWorld = ({ status = "queued", chatEndedBy = "doctor", settings = { riskThreshold: 70, mediumFrom: 40 } } = {}) => {
+const makeWorld = ({ status = "queued", chatEndedBy = "doctor", settings = { riskThreshold: 70, mediumFrom: 40 }, currentPlan = null } = {}) => {
   const state = {
     analysis: { id: "a1", status, attempts: 0, updatedAt: new Date() },
     notifications: [],
@@ -44,6 +44,7 @@ const makeWorld = ({ status = "queued", chatEndedBy = "doctor", settings = { ris
       findUnique: async () => ({
         id: "a1",
         doctorId: "d1",
+        patientId: "p1",
         booking: {
           id: "b1",
           chatEndedBy,
@@ -60,6 +61,7 @@ const makeWorld = ({ status = "queued", chatEndedBy = "doctor", settings = { ris
       ],
     },
     settings: { findUnique: async () => settings },
+    treatmentPlan: { findFirst: async () => currentPlan },
     notification: { create: async ({ data }) => state.notifications.push(data) },
   };
   const writeAudit = async (entry) => state.audits.push(entry);
@@ -214,4 +216,20 @@ test("the timer sends stuck analyses again and marks them queued", async () => {
   assert.deepEqual(await run(), { checked: 2, sent: 2 });
   assert.deepEqual(sent, ["s1", "s2"]);
   assert.equal(updates[0].data.status, "queued");
+});
+
+test("on a later visit the AI gets the current plan, with PHI removed", async () => {
+  const currentPlan = {
+    id: "plan-1", version: 1, nextAppointmentDate: new Date(), approvedAt: new Date(),
+    goals: ["Lucia sleeps 7 hours"], careSteps: ["Dr Bellweather checks in weekly"], warningSigns: ["Feeling unsafe"],
+    tasks: [{ text: "Call 646-555-0111 if unsafe" }],
+  };
+  const { state, db, writeAudit } = makeWorld({ currentPlan });
+  const { llm, calls } = fakeLlm(GOOD);
+  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, log: quiet })({ analysisId: "a1" });
+  const sent = JSON.stringify(calls[0]);
+  assert.ok(!sent.includes("first visit"), "the current plan is sent");
+  assert.ok(sent.includes("[PATIENT] sleeps 7 hours") && sent.includes("[DOCTOR] checks in weekly"));
+  assert.ok(!sent.includes("Lucia") && !sent.includes("Bellweather") && !sent.includes("646-555-0111"));
+  assert.ok(state.audits[0].redactions >= 7, "plan redactions are counted too");
 });

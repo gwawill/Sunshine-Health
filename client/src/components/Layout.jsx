@@ -87,6 +87,11 @@ const Layout = ({ children }) => {
       icon: "ri-calendar-schedule-line",
     },
     {
+      name: "Reviews",
+      path: "/doctor/reviews",
+      icon: "ri-file-list-3-line",
+    },
+    {
       name: "Profile",
       path: `/doctor/profile/${user?._id}`,
       icon: "ri-profile-line",

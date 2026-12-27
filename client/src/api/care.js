@@ -31,3 +31,23 @@ export const getChatMessages = async (bookingId) => {
   const response = await axios.get(`/care/chat/${bookingId}/messages`, authHeader());
   return response.data;
 };
+
+// ************* DOCTOR: CHAT SUMMARIES TO REVIEW **************/
+export const getAnalyses = async () => {
+  const response = await axios.get("/care/analyses", authHeader());
+  return response.data;
+};
+
+// ************* DOCTOR: ONE CHAT SUMMARY **************/
+export const getAnalysis = async (analysisId) => {
+  const response = await axios.get(`/care/analyses/${analysisId}`, authHeader());
+  return response.data;
+};
+
+// ************* DOCTOR: APPROVE A REVIEW **************/
+// review: { summary, plan: { goals, patientTasks, careSteps, warningSigns },
+//           nextAppointmentDate: "YYYY-MM-DD", riskMark: "right" | "wrong" }
+export const approveAnalysis = async (analysisId, review) => {
+  const response = await axios.post(`/care/analyses/${analysisId}/review`, review, authHeader());
+  return response.data;
+};

@@ -30,6 +30,7 @@ model User {
   assessments   Assessment[]
   chatMessages  ChatMessage[]
   analyses      SessionAnalysis[]
+  plans         TreatmentPlan[]
 }
 
 // A doctor application and profile. One per user.
@@ -55,6 +56,7 @@ model Doctor {
   updatedAt          DateTime  @updatedAt @db.Timestamptz
   bookings           Booking[]
   analyses           SessionAnalysis[]
+  plans              TreatmentPlan[]
 
   @@index([status])
 }
@@ -168,10 +170,52 @@ model SessionAnalysis {
   overdueAlertSent Boolean   @default(false)
   createdAt        DateTime  @default(now()) @db.Timestamptz
   updatedAt        DateTime  @updatedAt @db.Timestamptz
+  plans            TreatmentPlan[]
 
   @@index([doctorId, status])
   @@index([status, reviewDueAt])
   @@index([status, updatedAt])
+}
+
+// A patient's care plan (design 5.7, task T14). One row per version.
+// The newest "approved" one is the current plan; older ones are "replaced".
+// The text parts are encrypted (lib/fieldCrypto.js).
+model TreatmentPlan {
+  id                  String           @id @default(uuid()) @db.Uuid
+  patientId           String           @db.Uuid
+  patient             User             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId            String           @db.Uuid
+  doctor              Doctor           @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  // 1, 2, 3... per patient.
+  version             Int
+  // The AI result it came from. Empty if the AI failed (written by hand).
+  analysisId          String?          @db.Uuid
+  analysis            SessionAnalysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+  // Encrypted lists of text.
+  goals               String
+  careSteps           String
+  warningSigns        String
+  nextAppointmentDate DateTime         @db.Timestamptz
+  // approved / replaced
+  status              String           @default("approved")
+  approvedAt          DateTime         @default(now()) @db.Timestamptz
+  tasks               PlanTask[]
+
+  @@unique([patientId, version])
+  @@index([patientId, status])
+}
+
+// One task for the patient in a plan. The text is encrypted.
+model PlanTask {
+  id        String        @id @default(uuid()) @db.Uuid
+  planId    String        @db.Uuid
+  plan      TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  text      String
+  sortOrder Int
+  // Days the patient ticked it off (task T17).
+  doneDates DateTime[]    @db.Date
+
+  @@index([planId])
 }
 
 // App settings the admin can change (design 5.11). One row only (id = 1).

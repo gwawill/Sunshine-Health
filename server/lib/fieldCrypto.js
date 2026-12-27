@@ -24,6 +24,8 @@ export const ENCRYPTED_FIELDS = {
   Assessment: ["phq9Answers", "gad7Answers"],
   ChatMessage: ["text"],
   SessionAnalysis: ["summary", "riskReasons", "planDraft", "reviewSummary"],
+  TreatmentPlan: ["goals", "careSteps", "warningSigns"],
+  PlanTask: ["text"],
 };
 
 // Operations that save data, and where their data sits in "args".

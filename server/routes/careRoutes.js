@@ -7,6 +7,7 @@ import {
   getBookingAssessment,
 } from "../controllers/assessmentController.js";
 import { getChatMessages } from "../controllers/chatController.js";
+import { listAnalyses, getAnalysis, approveAnalysis } from "../controllers/reviewController.js";
 
 // New care routes (design 9.2). Every route needs a login.
 // Each user only ever reads or writes their own records.
@@ -28,5 +29,10 @@ router.get(
 
 //Chat history of one appointment (its patient or doctor only)
 router.get("/chat/:bookingId/messages", getChatMessages);
+
+//Doctor: chat summaries to review, one summary, and approve it
+router.get("/analyses", requireRole("doctor"), listAnalyses);
+router.get("/analyses/:id", requireRole("doctor"), getAnalysis);
+router.post("/analyses/:id/review", requireRole("doctor"), approveAnalysis);
 
 export default router;

@@ -18,6 +18,7 @@ import { NOTIFICATION_PATHS } from "../../lib/notificationPaths.js";
 import { jobSettings } from "../../lib/jobRules.js";
 import { checkLlmAllowed, LlmNotAllowedError } from "../../llm/config.js";
 import { buildPrompt } from "../../llm/prompt.js";
+import { currentPlanOf } from "../../lib/plans.js";
 import { parseAnalysis } from "../../llm/schema.js";
 
 // A "processing" analysis untouched for this long is taken over
@@ -55,6 +56,7 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = cons
       select: {
         id: true,
         doctorId: true,
+        patientId: true,
         booking: {
           select: {
             id: true,
@@ -98,7 +100,7 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = cons
           userId: doctor.userId,
           type: "session-summary-failed",
           message: "A chat summary could not be made. Please write it by hand.",
-          onClickPath: NOTIFICATION_PATHS.DOCTOR_APPOINTMENTS,
+          onClickPath: NOTIFICATION_PATHS.DOCTOR_REVIEWS,
         },
       });
       log.error(`[analysis] ${analysisId} failed: ${err.message}`);
@@ -122,13 +124,26 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = cons
       select: { senderRole: true, text: true },
     });
     const known = { patient: booking.user, doctor };
-    const { texts, count: redactions } = redactAll(messages.map((m) => m.text), known);
+    const { texts, count: chatRedactions } = redactAll(messages.map((m) => m.text), known);
     const cleanMessages = messages.map((m, i) => ({ senderRole: m.senderRole, text: texts[i] }));
+
+    // On a later visit, the AI changes the current plan instead of starting
+    // again. The plan was written by a doctor, so PHI is removed from it too.
+    const plan = await currentPlanOf(db, analysis.patientId);
+    let planRedactions = 0;
+    const cleanPlan = plan && Object.fromEntries(
+      ["goals", "patientTasks", "careSteps", "warningSigns"].map((key) => {
+        const r = redactAll(plan[key], known);
+        planRedactions += r.count;
+        return [key, r.texts];
+      })
+    );
+    const redactions = chatRedactions + planRedactions;
+
     const prompt = buildPrompt({
       assessment: booking.assessment,
       messages: cleanMessages,
-      // The current approved plan comes with task T14 (doctor review).
-      currentPlan: null,
+      currentPlan: cleanPlan,
       specialization: doctor.specialization,
     });
 
@@ -161,7 +176,7 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, log = cons
           userId: doctor.userId,
           type: "session-summary-ready",
           message: "A chat summary is ready to review.",
-          onClickPath: NOTIFICATION_PATHS.DOCTOR_APPOINTMENTS,
+          onClickPath: NOTIFICATION_PATHS.DOCTOR_REVIEWS,
         },
       });
       return { ready: true, riskLevel: level };

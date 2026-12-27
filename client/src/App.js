@@ -18,6 +18,8 @@ import Appointments from "./Pages/Appointments";
 import DoctorAppointments from "./Pages/doctor/DoctorAppointments";
 import UserProfile from "./Pages/UserProfile";
 import ChatRoom from "./Pages/ChatRoom";
+import ReviewList from "./Pages/doctor/ReviewList";
+import ReviewPage from "./Pages/doctor/ReviewPage";
 
 function App() {
   return (
@@ -95,6 +97,22 @@ function App() {
           element={
             <ProtectedRoute>
               <Appointments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/reviews"
+          element={
+            <ProtectedRoute>
+              <ReviewList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/reviews/:analysisId"
+          element={
+            <ProtectedRoute>
+              <ReviewPage />
             </ProtectedRoute>
           }
         />
