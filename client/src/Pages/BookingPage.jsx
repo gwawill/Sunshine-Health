@@ -11,6 +11,9 @@ import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import toast from "react-hot-toast";
 import { DatePicker, TimePicker } from "antd";
 import moment from "moment";
+import { getCurrentAssessment } from "../api/care";
+import AssessmentForm from "../components/care/AssessmentForm";
+import CrisisBanner from "../components/care/CrisisBanner";
 
 const BookingPage = () => {
   const params = useParams();
@@ -22,6 +25,19 @@ const BookingPage = () => {
   const [date, setDate] = useState();
   const [time, setTime] = useState();
   const [isAvailable, setIsAvailable] = useState(false);
+  // undefined = still loading, null = none in the last 14 days
+  const [assessment, setAssessment] = useState(undefined);
+
+  //Fetching my assessment from the last 14 days (spec story 1)
+  const fetchCurrentAssessment = async () => {
+    try {
+      const response = await getCurrentAssessment();
+      setAssessment(response.data);
+    } catch (err) {
+      setAssessment(null);
+      toast.error(err.response?.data?.message || "Could not load your check-in.");
+    }
+  };
 
   //Fetching doctor
   const fetchDoctorById = async () => {
@@ -45,6 +61,7 @@ const BookingPage = () => {
       userInfo: user,
       date: date,
       time: time,
+      assessmentId: assessment?.id,
     };
     try {
       dispatch(showLoading());
@@ -54,7 +71,9 @@ const BookingPage = () => {
       navigate("/");
     } catch (err) {
       dispatch(hideLoading());
-      toast.error(err.response.data.message);
+      toast.error(err.response?.data?.message || "Booking failed.");
+      // The check-in may have just run out. Load it again, so the form shows.
+      if (err.response?.status === 422) fetchCurrentAssessment();
     }
   };
 
@@ -81,6 +100,7 @@ const BookingPage = () => {
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     fetchDoctorById();
+    fetchCurrentAssessment();
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 
@@ -88,6 +108,8 @@ const BookingPage = () => {
     <Layout>
       <div className="container mt-4">
         <h1 className="text-center mb-5">Booking Page</h1>
+        {/* High risk: show the crisis line at once (spec rule A5) */}
+        {assessment?.highRisk && <CrisisBanner />}
         {doctor && (
           <div className="card w-100 mt-3">
             <div className="card-body">
@@ -133,7 +155,7 @@ const BookingPage = () => {
                   Check Availability
                 </button>
 
-                {isAvailable && (
+                {isAvailable && assessment && (
                   <button
                     className="btn btn-success mt-2"
                     onClick={handleBooking}
@@ -141,10 +163,25 @@ const BookingPage = () => {
                     Book Now
                   </button>
                 )}
+                {isAvailable && assessment === null && (
+                  <p className="mt-2 text-muted">
+                    Please finish the short check-in below, then book.
+                  </p>
+                )}
+                {assessment && (
+                  <p className="mt-3 mb-0 text-muted">
+                    Check-in done on{" "}
+                    {moment(assessment.createdAt).format("DD-MM-YYYY")}. You
+                    can use it until{" "}
+                    {moment(assessment.validUntil).format("DD-MM-YYYY")}.
+                  </p>
+                )}
               </div>
             </div>
           </div>
         )}
+        {/* No check-in in the last 14 days: show the form (spec story 1) */}
+        {assessment === null && <AssessmentForm onSubmitted={setAssessment} />}
       </div>
     </Layout>
   );

@@ -72,6 +72,14 @@ model Booking {
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
+  // ---- Added in T07 (design 5.3). Optional, so old bookings still load. ----
+  // The assessment used for this booking.
+  assessmentId String?     @db.Uuid
+  assessment   Assessment? @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
+  // The real start and end time, in UTC. Built from date + time.
+  startAt      DateTime?   @db.Timestamptz
+  endAt        DateTime?   @db.Timestamptz
+
   @@index([doctorId, date, time])
   @@index([userId])
 }
@@ -96,6 +104,7 @@ model Assessment {
   // createdAt + 14 days. After that the patient fills it in again.
   validUntil  DateTime @db.Timestamptz
   createdAt   DateTime @default(now()) @db.Timestamptz
+  bookings    Booking[]
 
   @@index([patientId, createdAt])
 }

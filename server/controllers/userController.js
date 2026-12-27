@@ -8,6 +8,10 @@ import {
   legacyDoctor,
   legacyBooking,
 } from "../lib/legacyShape.js";
+import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Fields a doctor fills in when applying. Only these are saved.
 const DOCTOR_FIELDS = [
@@ -328,11 +332,40 @@ export const getAllApprovedDoctors = async (req, res) => {
 //************** BOOK APPOINTMENTS ***********/
 export const bookingAppointment = async (req, res) => {
   try {
-    let { doctorId, date, time } = req.body;
+    let { doctorId, date, time, assessmentId } = req.body;
     if (!date || !time) {
       return res.status(422).json({
         success: false,
         message: "Please select date and time!",
+      });
+    }
+
+    //Real start and end time (design 5.3). Refuses a date or time it cannot read.
+    let window;
+    try {
+      window = windowFromForm(date, time);
+    } catch (err) {
+      if (err instanceof InvalidTimeError) {
+        return res.status(422).json({ success: false, message: err.message });
+      }
+      throw err;
+    }
+
+    //Every booking needs a valid assessment of this patient (spec story 1)
+    const assessment = UUID_PATTERN.test(String(assessmentId))
+      ? await prisma.assessment.findFirst({
+          where: {
+            id: assessmentId,
+            patientId: req.userId,
+            validUntil: { gt: new Date() },
+          },
+          select: { id: true },
+        })
+      : null;
+    if (!assessment) {
+      return res.status(422).json({
+        success: false,
+        message: "Please complete the assessment before booking.",
       });
     }
 
@@ -360,6 +393,9 @@ export const bookingAppointment = async (req, res) => {
         date,
         time,
         status: "pending",
+        assessmentId: assessment.id,
+        startAt: window.startAt,
+        endAt: window.endAt,
       },
     });
 
