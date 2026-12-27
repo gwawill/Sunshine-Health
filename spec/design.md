@@ -128,13 +128,10 @@ server/
   ecosystem.config.cjs       PM2 process list
 
 client/src/
-  ts/
-    api/http.ts              axios with the login token
-    api/care.ts              typed calls for new routes
-    lib/socket.ts            one Socket.IO connection
-    types.ts                 shared types
-    components/              new TypeScript screens (section 9)
-client/tsconfig.json
+  api/care.js                calls for the new routes, same style as api/api.js
+  lib/socket.js              one Socket.IO connection
+  components/care/           new shared parts, e.g. CrisisBanner.jsx (section 10)
+  Pages/                     new pages sit next to the old ones (section 10)
 
 deploy/
   nginx.conf                 routes traffic to the live color
@@ -158,7 +155,6 @@ client/cypress/              browser tests (last step)
 | server | `node-cron` | Scheduler timing |
 | server | `pm2` | Run and scale processes |
 | server (dev) | `autocannon` | Measure speed (p95) |
-| client | `typescript`, `@types/react`, `@types/react-dom`, `@types/node` | TypeScript screens |
 | client | `socket.io-client` | Live chat and alerts |
 | client (dev) | `cypress` | Browser tests, last step |
 
@@ -185,7 +181,8 @@ A hosted RabbitMQ service also works. No Docker.
 - Prisma 7 notes (checked in T02):
   - The URL lives in `server/prisma.config.mjs`, not in the schema.
   - The client is generated into `server/generated/` as TypeScript files.
-    Node 24 runs them directly, so the server stays plain JavaScript.
+    That is Prisma's own code, which we never edit. Node 24 runs it
+    directly, so all our code stays plain JavaScript.
     The folder is not committed. `npm install` makes it again.
   - The client needs the `pg` driver adapter (`@prisma/adapter-pg`).
 - The link to the database is always encrypted. If `DATABASE_CA_CERT`
@@ -221,7 +218,7 @@ So the server keeps that shape for the old routes:
   They are built from the `Notification` table.
 - `lib/legacyShape.js` does this in one place.
 
-New routes and new TypeScript screens use the normal `id`.
+New routes and new screens use the normal `id`.
 
 ### 5.2 Current tables (moved from MongoDB in T02)
 
@@ -810,8 +807,10 @@ Old routes keep their paths and answers.
 
 ## 10. Client screens
 
-New screens are TypeScript (`.tsx`) under `client/src/ts/components/`.
-Old pages import them where needed. CRA 5 builds `.js` and `.tsx` together.
+New screens are JavaScript (`.jsx`), in the same style as the old pages:
+React function components, Ant Design, Redux and axios.
+New pages go in `client/src/Pages/`. Shared parts go in
+`client/src/components/care/`. Old pages import them where needed.
 
 | Screen | Who | Where it shows |
 | --- | --- | --- |
@@ -828,7 +827,7 @@ Old pages import them where needed. CRA 5 builds `.js` and `.tsx` together.
 | `SafetyDashboard` | admin | New route `/admin/safety` |
 
 New menu items go into the existing menus in `Layout.jsx`.
-Live connection: `lib/socket.ts` opens one Socket.IO connection after login.
+Live connection: `client/src/lib/socket.js` opens one Socket.IO connection after login.
 New notifications are added to the Redux user state, so the bell count updates.
 
 Charts in `PatientProgress` use simple SVG lines. No chart library.

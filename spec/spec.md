@@ -74,7 +74,9 @@ Change them only when the user agrees.
   real-time features. MongoDB is replaced (decided 2026-12-27).
 - Background work uses RabbitMQ and a separate worker process.
 - Real-time messages use Socket.IO.
-- New screens use React with TypeScript. Old pages stay JavaScript.
+- All code we write is JavaScript, like the old project. No TypeScript
+  (decided 2026-12-27). New screens are React `.jsx` files in the same
+  style as the old pages.
 - Not allowed: Docker, Terraform, FastAPI.
 - We never run or manage anything on AWS ourselves (no ECS, no Parameter
   Store). Supabase hosts its databases on AWS. The user accepted this.

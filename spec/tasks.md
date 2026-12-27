@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02).
+Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed).
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -28,7 +28,7 @@ Run the app and check that these still work:
 5. Notifications: see them, mark as seen, delete seen.
 6. The admin lists users and doctors.
 
-From T08 on, step 3 includes the assessment.
+From T07 on, step 3 includes the assessment.
 
 ---
 
@@ -139,21 +139,11 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 - Check: `npm test` passes. Regression check.
 - Spec: Story 1, 2. FR-001, FR-003, FR-004. Design 7.2.
 
-### T06 — TypeScript in the client
-
-- Needs: T00
-- Do:
-  - Add `typescript` and the `@types` packages. Add `client/tsconfig.json`.
-  - Add `ts/api/http.ts` (axios with the token) and `ts/types.ts`.
-  - No screen changes.
-- Check: `npm run build` in `client/` passes. Regression check.
-- Spec: rule A6. Design 10.
-
 ---
 
 ## Phase 2 — Assessment and safety at booking (P1)
 
-### T07 — Assessment API
+### T06 — Assessment API
 
 - Needs: T03, T04, T05
 - Do:
@@ -168,11 +158,11 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 1. FR-001, FR-002.
 
-### T08 — Booking with the assessment
+### T07 — Booking with the assessment
 
-- Needs: T06, T07
+- Needs: T06
 - Do:
-  - `AssessmentForm.tsx` and `CrisisBanner.tsx`, shown in `BookingPage`
+  - `AssessmentForm.jsx` and `CrisisBanner.jsx`, shown in `BookingPage`
     before "Book Now". Skipped when a valid assessment exists.
   - Booking requires a valid `assessmentId` that belongs to the patient.
   - Booking saves `startAt` and `endAt`.
@@ -185,12 +175,12 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 1, 2 (banner part). FR-005, FR-006.
 
-### T09 — Doctor sees the assessment
+### T08 — Doctor sees the assessment
 
-- Needs: T08
+- Needs: T07
 - Do:
   - `GET /care/bookings/:id/assessment` (own bookings only).
-  - `AssessmentBadge.tsx` in the old `DoctorAppointments` table:
+  - `AssessmentBadge.jsx` in the old `DoctorAppointments` table:
     totals, labels, red flag for high risk.
 - Check: the doctor sees scores. Another doctor gets 403. Regression check.
 - Spec: Story 3 (items 1, 3, 4).
@@ -199,29 +189,29 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 ## Phase 3 — Live events and alerts (P1)
 
-### T10 — Socket.IO and live notifications
+### T09 — Socket.IO and live notifications
 
-- Needs: T01, T06
+- Needs: T01
 - Do:
   - `socket/index.js`: login check on connect, personal room `user:<id>`.
   - `lib/realtime.js` (in-process for now) and `lib/notify.js`.
   - Existing controllers use `notify()`, so notifications also arrive live.
-  - `ts/lib/socket.ts`. The bell count updates without a page reload.
+  - `client/src/lib/socket.js`. The bell count updates without a page reload.
 - Check:
   - A connection without a token is refused.
   - Book in one browser. The doctor's bell updates in another browser.
   - Regression check.
 - Spec: Story 7 (live part). Design 8.8, 9.5.
 
-### T11 — High-risk alert at booking
+### T10 — High-risk alert at booking
 
-- Needs: T09, T10
+- Needs: T08, T09
 - Do:
   - `Alert` and `AlertSend` tables, and `lib/alerts.js` (create, acknowledge).
   - A high-risk booking creates an alert for the booked doctor:
-    live pop-up and in-app notification. (Email comes in T13.)
+    live pop-up and in-app notification. (Email comes in T12.)
   - `GET /alerts` and `POST /alerts/:id/acknowledge`.
-  - `AlertPopup.tsx` and `AlertList.tsx` in `Layout`.
+  - `AlertPopup.jsx` and `AlertList.jsx` in `Layout`.
 - Check:
   - High-risk booking: the alert is saved first, then the doctor sees the pop-up.
   - Acknowledge clears it and writes an audit entry.
@@ -229,7 +219,7 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 2 (item 4), Story 7 (items 1, 2, 5, 8). FR-018.
 
-### T12 — RabbitMQ and the worker process
+### T11 — RabbitMQ and the worker process
 
 - Needs: T01
 - Do:
@@ -247,9 +237,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: rule A6. Design 8.8, 8.9.
 
-### T13 — Email for alerts
+### T12 — Email for alerts
 
-- Needs: T11, T12
+- Needs: T10, T11
 - Do:
   - `lib/mailer.js` and `worker/jobs/sendEmail.js`.
   - Alerts also queue an email. Templates hold no PHI.
@@ -259,9 +249,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 7 (items 2, 4). FR-019.
 
-### T14 — Scheduler and alert timers
+### T13 — Scheduler and alert timers
 
-- Needs: T13
+- Needs: T12
 - Do:
   - `scheduler/index.js` and `scheduler/tasks/alertTimers.js`.
   - Resend at 15 minutes. Admin at 30 minutes. Admin resend every 15 minutes.
@@ -279,15 +269,15 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 ## Phase 4 — Chat and session analysis (P1)
 
-### T15 — Appointment chat
+### T14 — Appointment chat
 
-- Needs: T08, T10
+- Needs: T07, T09
 - Do:
   - `ChatMessage` table (text encrypted).
   - Socket events `chat:join`, `chat:message`, `chat:presence`.
   - Rules: approved booking, inside the time window, both people present.
   - `GET /care/chat/:bookingId/messages`.
-  - `ChatRoom.tsx` at `/chat/:bookingId`. Links from both appointment lists.
+  - `ChatRoom.jsx` at `/chat/:bookingId`. Links from both appointment lists.
 - Check:
   - Outside the time window, join is refused.
   - With one person present, sending is refused.
@@ -296,9 +286,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 4 (items 1–5). FR-007.
 
-### T16 — Ending the chat
+### T15 — Ending the chat
 
-- Needs: T14, T15
+- Needs: T13, T14
 - Do:
   - `endChat()` in one place.
   - `chat:finish` (doctor only) and `scheduler/tasks/chatTimeouts.js`.
@@ -313,7 +303,7 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 4 (items 6–8). FR-008, FR-009. Design 6, 8.3.
 
-### T17 — PHI removal
+### T16 — PHI removal
 
 - Needs: T01
 - Do:
@@ -323,9 +313,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 - Check: `npm test` passes. Regression check.
 - Spec: FR-011, SC-005. Design 7.4.
 
-### T18 — Session analysis in the worker
+### T17 — Session analysis in the worker
 
-- Needs: T04, T16, T17
+- Needs: T04, T15, T16
 - Do:
   - `llm/client.js` (BAA check), `llm/prompt.js`, `llm/schema.js`.
   - `worker/jobs/sessionAnalysis.js`, as in design 8.4.
@@ -343,13 +333,13 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 5. FR-010–FR-013, FR-015. SC-004, SC-005.
 
-### T19 — Doctor review
+### T18 — Doctor review
 
-- Needs: T18
+- Needs: T17
 - Do:
   - `TreatmentPlan` and `PlanTask` tables.
   - `GET /care/analyses`, `GET /care/analyses/:id`, `POST /care/analyses/:id/review`.
-  - `ReviewList.tsx` and `ReviewPage.tsx`. Medication warning.
+  - `ReviewList.jsx` and `ReviewPage.jsx`. Medication warning.
     Empty form when the analysis failed.
   - Approving acknowledges the session's high-risk alert.
   - `scheduler/tasks/reviewDeadlines.js`: 24 hours late → admin alert.
@@ -365,12 +355,12 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 ## Phase 5 — Between visits (P2)
 
-### T20 — Patient plan screen
+### T19 — Patient plan screen
 
-- Needs: T19
+- Needs: T18
 - Do:
   - `GET /care/plan` and `POST /care/plan/tasks/:taskId/done`.
-  - `MyPlan.tsx` at `/my-plan`, with a menu item.
+  - `MyPlan.jsx` at `/my-plan`, with a menu item.
   - "Your plan is ready" notification on approval.
 - Check:
   - Before approval the patient sees no plan.
@@ -378,12 +368,12 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 8 (items 1–3). FR-016.
 
-### T21 — Reminders, weekly check-in and disengagement
+### T20 — Reminders, weekly check-in and disengagement
 
-- Needs: T14, T20
+- Needs: T13, T19
 - Do:
   - `CheckIn` table and `POST /care/checkins`.
-  - `CheckInForm.tsx` inside `MyPlan`. Crisis banner on high risk.
+  - `CheckInForm.jsx` inside `MyPlan`. Crisis banner on high risk.
   - High-risk check-in creates an alert with a live pop-up.
   - Scheduler tasks: `taskReminders`, `checkInPrompts`, `disengagement`.
 - Check:
@@ -393,9 +383,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 8 (items 4–7). FR-021.
 
-### T22 — Follow-up and referral
+### T21 — Follow-up and referral
 
-- Needs: T19
+- Needs: T18
 - Do:
   - `POST /care/bookings/:id/follow-up` (starts `approved`).
   - `POST /care/bookings/:id/referral` (starts `pending`).
@@ -409,12 +399,12 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 9. FR-022.
 
-### T23 — Admin safety dashboard
+### T22 — Admin safety dashboard
 
-- Needs: T19, T21
+- Needs: T18, T20
 - Do:
   - The `/admin/safety/*` routes.
-  - `SafetyDashboard.tsx` at `/admin/safety`: right/wrong counts,
+  - `SafetyDashboard.jsx` at `/admin/safety`: right/wrong counts,
     threshold setting, locked question 9 rule, audit log, overdue reviews,
     open alerts with acknowledge.
 - Check:
@@ -427,19 +417,19 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 ## Phase 6 — Progress, speed and production (P3)
 
-### T24 — Doctor progress view
+### T23 — Doctor progress view
 
-- Needs: T21
+- Needs: T20
 - Do:
   - `GET /care/patients/:patientId/progress`.
-  - `PatientProgress.tsx`: score trend lines (SVG), moods, task completion.
+  - `PatientProgress.jsx`: score trend lines (SVG), moods, task completion.
   - Show the trend and current plan next to each booking (story 3 item 2).
 - Check: data matches the database. Other doctors get 403. Regression check.
 - Spec: Story 3 (item 2), Story 11.
 
-### T25 — Speed: indexes and cache
+### T24 — Speed: indexes and cache
 
-- Needs: T22
+- Needs: T21
 - Do:
   - Measure p95 with `autocannon` first. Save the numbers.
   - Add the indexes and `lib/cache.js`, as in design 11.
@@ -447,9 +437,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 - Check: both measurements are real runs. Regression check.
 - Spec: Story 12 (item 1).
 
-### T26 — PM2 and worker scaling
+### T25 — PM2 and worker scaling
 
-- Needs: T18
+- Needs: T17
 - Do:
   - `ecosystem.config.cjs` with all processes.
   - `scaler/index.js`, as in design 12.3. Unit test for the math.
@@ -459,9 +449,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
   - Regression check.
 - Spec: Story 12 (item 2).
 
-### T27 — Blue/green release with rollback
+### T26 — Blue/green release with rollback
 
-- Needs: T26
+- Needs: T25
 - Do:
   - `deploy/nginx.conf` (with WebSocket headers) and `deploy/deploy.js`.
   - Release steps written in `README.md`.
@@ -476,9 +466,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 
 ## Phase 7 — Browser tests and docs (last)
 
-### T28 — Cypress tests
+### T27 — Cypress tests
 
-- Needs: T23
+- Needs: T22
 - Do:
   - Cypress in `client/`, with a seed script for test users.
   - Tests: booking with assessment, high-risk alert and acknowledge,
@@ -487,9 +477,9 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 - Check: all tests pass in a headless run. Regression check.
 - Spec: Story 13, rule A8.
 
-### T29 — Docs
+### T28 — Docs
 
-- Needs: T28
+- Needs: T27
 - Do:
   - Update `README.md`: features, setup, all processes, `.env` keys.
   - Check that the `CLAUDE.md` business logic still matches `spec/spec.md`.
@@ -500,13 +490,13 @@ commit, so the app never runs half on MongoDB and half on PostgreSQL.
 ## Order at a glance
 
 ```
-T00 -> T01 -> T02 -> T03 -> T04 -> T05 -> T06
-            -> T07 -> T08 -> T09
-            -> T10 -> T11 -> T12 -> T13 -> T14
-            -> T15 -> T16 -> T17 -> T18 -> T19
-            -> T20 -> T21 -> T22 -> T23
-            -> T24 -> T25 -> T26 -> T27
-            -> T28 -> T29
+T00 -> T01 -> T02 -> T03 -> T04 -> T05
+            -> T06 -> T07 -> T08
+            -> T09 -> T10 -> T11 -> T12 -> T13
+            -> T14 -> T15 -> T16 -> T17 -> T18
+            -> T19 -> T20 -> T21 -> T22
+            -> T23 -> T24 -> T25 -> T26
+            -> T27 -> T28
 ```
 
 We do them one by one, in this order, even where two could run side by side.

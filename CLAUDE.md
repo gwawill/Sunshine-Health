@@ -98,7 +98,9 @@ safety. (HIPAA is the US law for protecting health data.)
 - **Ignore Vercel limits.** The server can run all the time.
 - Background work uses **RabbitMQ** (a message queue) with a separate worker.
 - Real-time messages use **Socket.IO**.
-- New front-end screens use **React with TypeScript**. Old JavaScript pages stay.
+- **JavaScript only, like the old project. No TypeScript** (decided
+  2026-12-27). New screens are React `.jsx` files in the old pages' style.
+  Upgrades follow the old project's stack unless the user says otherwise.
 - Production runs with **PM2** (a Node process manager) behind **nginx**.
 - Cypress tests (browser tests) come **last**, not first.
 
@@ -166,6 +168,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows, deployment.
-- `spec/tasks.md` — the steps, T00 to T29. Do them in order.
+- `spec/tasks.md` — the steps, T00 to T28. Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.
