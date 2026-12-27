@@ -354,6 +354,9 @@ Plan changed on 2026-12-27 (user decision):
   - Audit entry has role, model and redaction count, and no text.
   - Regression check.
 - Spec: Story 5. FR-010–FR-013, FR-015. SC-004, SC-005.
+- Done with OpenRouter (development only, spec B10 decision 6).
+  Also: if the queue is down when a chat ends, the timer sends the job
+  again later (lib/analysisStart.js), so an AI summary is never lost.
 
 ### T14 — Doctor review
 

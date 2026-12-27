@@ -11,6 +11,9 @@ export const JOBS = Object.freeze({
   "system.ping": { attempts: 3, retryDelayMs: 2000 },
   // A test job that always fails: proves retry and the failed list.
   "system.fail": { attempts: 3, retryDelayMs: 1000 },
+  // The AI summary after a chat (T13). Payload: { analysisId }.
+  // 3 tries, 30 seconds apart (design 8.4).
+  "analysis.session": { attempts: 3, retryDelayMs: 30000 },
 });
 
 export const jobSettings = (name) => {

@@ -40,7 +40,8 @@
     "morgan": "^1.10.0",
     "pg": "^8.23.1",
     "socket.io": "^4.8.4",
-    "validator": "^13.11.0"
+    "validator": "^13.11.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "prisma": "^7.10.1",

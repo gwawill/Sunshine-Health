@@ -443,3 +443,8 @@ The user made these changes after T08:
 4. **Only the doctor ends the chat** (confirms B9 decision 3).
 5. **RabbitMQ is a cloud service** (for example CloudAMQP, on Google Cloud
    or Azure). It is added in Phase 4, where the AI job needs it.
+6. **The AI provider is OpenRouter**, for development only. It has not
+   signed a HIPAA agreement (BAA), so it gets only fake data. Outside
+   development the worker refuses it unless `LLM_BAA_SIGNED=true` is set
+   with a real signed agreement. Before real patients, switch to a
+   provider that signs a BAA (or a self-hosted model).

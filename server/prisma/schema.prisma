@@ -29,6 +29,7 @@ model User {
   notifications Notification[]
   assessments   Assessment[]
   chatMessages  ChatMessage[]
+  analyses      SessionAnalysis[]
 }
 
 // A doctor application and profile. One per user.
@@ -53,6 +54,7 @@ model Doctor {
   createdAt          DateTime  @default(now()) @db.Timestamptz
   updatedAt          DateTime  @updatedAt @db.Timestamptz
   bookings           Booking[]
+  analyses           SessionAnalysis[]
 
   @@index([status])
 }
@@ -85,6 +87,7 @@ model Booking {
   // doctor / timeout
   chatEndedBy  String?
   chatMessages ChatMessage[]
+  analysis     SessionAnalysis?
 
   @@index([doctorId, date, time])
   @@index([userId])
@@ -131,6 +134,52 @@ model ChatMessage {
   sentAt     DateTime @default(now()) @db.Timestamptz
 
   @@index([bookingId, sentAt])
+}
+
+// The AI's result for one finished chat (design 5.6, task T13).
+// The text parts are encrypted (lib/fieldCrypto.js).
+model SessionAnalysis {
+  id               String    @id @default(uuid()) @db.Uuid
+  bookingId        String    @unique @db.Uuid
+  booking          Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  patientId        String    @db.Uuid
+  patient          User      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId         String    @db.Uuid
+  doctor           Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  // queued / processing / ready / failed / reviewed
+  status           String    @default("queued")
+  attempts         Int       @default(0)
+  // ---- The AI's draft (encrypted) ----
+  summary          String?
+  riskReasons      String?
+  planDraft        String?
+  // 0-100 from the AI. The level is set by the server (lib/risk.js).
+  riskScore        Int?
+  riskLevel        String?
+  thresholdUsed    Int?
+  medicationFlag   Boolean   @default(false)
+  // Why it failed, for the doctor (no patient data).
+  failReason       String?
+  // ---- The doctor's review (task T14) ----
+  reviewDueAt      DateTime  @db.Timestamptz
+  reviewSummary    String?
+  riskMark         String?
+  reviewedAt       DateTime? @db.Timestamptz
+  overdueAlertSent Boolean   @default(false)
+  createdAt        DateTime  @default(now()) @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @db.Timestamptz
+
+  @@index([doctorId, status])
+  @@index([status, reviewDueAt])
+  @@index([status, updatedAt])
+}
+
+// App settings the admin can change (design 5.11). One row only (id = 1).
+model Settings {
+  id            Int      @id @default(1)
+  riskThreshold Int      @default(70)
+  mediumFrom    Int      @default(40)
+  updatedAt     DateTime @updatedAt @db.Timestamptz
 }
 
 // A record of sensitive actions (design 5.10). Insert only:

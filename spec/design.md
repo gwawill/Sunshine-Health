@@ -548,9 +548,20 @@ any PHI gets through (success measure SC-005).
 
 ### 7.5 BAA check (`llm/client.js`)
 
-- `.env` has `LLM_PROVIDER`, `LLM_MODEL` and `LLM_BAA_SIGNED`.
-- The worker refuses to start an LLM job if `LLM_BAA_SIGNED` is not `true`.
-  The job is marked `failed` and the doctor writes the plan by hand.
+- The provider is **OpenRouter** (user decision, 2026-12-27). `.env` has
+  `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_BASE_URL`, and
+  optional `LLM_BAA_SIGNED` and `LLM_ZDR` (`llm/config.js`).
+- OpenRouter has **not** signed a HIPAA agreement (BAA). So the worker sends
+  data only when `NODE_ENV=development` (fake data only, with a warning), or
+  when `LLM_BAA_SIGNED=true` (only with a real signed agreement).
+  Otherwise the job is marked `failed` at once and the doctor writes the
+  summary and plan by hand.
+- Every request asks OpenRouter for providers that keep no data
+  (`provider: { data_collection: "deny", zdr: true }`).
+- We ask for our JSON shape (`response_format`), but do not *require* it:
+  in the T13 test, the private providers for the model did not support it,
+  so requiring it left no provider. `llm/schema.js` (zod) checks every
+  answer; a wrong shape counts as a failed try.
 
 ### 7.6 Audit log (`lib/audit.js`)
 

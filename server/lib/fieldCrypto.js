@@ -23,6 +23,7 @@ import { encryptValue, decryptValue, isEncrypted } from "./crypto.js";
 export const ENCRYPTED_FIELDS = {
   Assessment: ["phq9Answers", "gad7Answers"],
   ChatMessage: ["text"],
+  SessionAnalysis: ["summary", "riskReasons", "planDraft", "reviewSummary"],
 };
 
 // Operations that save data, and where their data sits in "args".

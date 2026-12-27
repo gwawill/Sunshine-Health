@@ -1,7 +1,10 @@
 // The worker: a separate program that does slow background jobs (design 2).
 // Start it with:  npm run worker
 //
-// Today it only knows test jobs (T11). The AI summary job comes in T13.
+// Jobs:
+//   analysis.session  the AI summary after a finished chat (T13)
+//   system.ping       test job: proves the server -> worker path (T11)
+//   system.fail       test job: always fails, proves retries (T11)
 
 import "dotenv/config";
 import "colors";
@@ -9,9 +12,21 @@ import prisma from "../lib/db.js";
 import { checkEnv } from "../config/env.js";
 import { loadKey } from "../lib/crypto.js";
 import { consume, closeQueue } from "../lib/queue.js";
+import { writeAudit } from "../lib/audit.js";
+import { llmConfig, checkLlmAllowed } from "../llm/config.js";
+import { makeLlmClient } from "../llm/client.js";
+import { makeSessionAnalysisJob } from "./jobs/sessionAnalysis.js";
+
+const config = llmConfig();
 
 // Jobs this worker handles. Each gets only ids (lib/jobRules.js).
 const HANDLERS = {
+  "analysis.session": makeSessionAnalysisJob({
+    db: prisma,
+    llm: makeLlmClient(config),
+    config,
+    writeAudit,
+  }),
   // Test job: proves a job can travel from the server to the worker.
   "system.ping": async (payload) => {
     console.log(`[worker] system.ping done: ${payload.id}`);
@@ -25,6 +40,13 @@ const HANDLERS = {
 const start = async () => {
   checkEnv(["DATABASE_URL", "DATA_ENCRYPTION_KEY", "RABBITMQ_URL"]);
   loadKey();
+  // Say clearly at start-up whether the AI may be used here.
+  try {
+    const warning = checkLlmAllowed(config);
+    if (warning) console.warn(`[worker] WARNING: ${warning}`.bgYellow.black);
+  } catch (err) {
+    console.warn(`[worker] AI summaries will fail: ${err.message}`.bgRed.white);
+  }
   for (const [name, handler] of Object.entries(HANDLERS)) {
     await consume(name, handler);
   }
