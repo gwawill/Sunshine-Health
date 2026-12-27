@@ -10,6 +10,7 @@ import {
 } from "../lib/legacyShape.js";
 import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
 import { passwordProblem, hashPassword } from "../lib/password.js";
+import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -245,7 +246,7 @@ export const applyDoctor = async (req, res, next) => {
             doctorId: newDoctor.id,
             name: newDoctor.firstName + " " + newDoctor.lastName,
           },
-          onClickPath: "/admin/doctors",
+          onClickPath: NOTIFICATION_PATHS.ADMIN_DOCTORS,
         })),
       });
     }
@@ -410,7 +411,7 @@ export const bookingAppointment = async (req, res) => {
         userId: doctor.userId,
         type: "New-Booking-Request",
         message: `A new appointment booking request from ${patient?.name}`,
-        onClickPath: "/user/appointments",
+        onClickPath: NOTIFICATION_PATHS.DOCTOR_APPOINTMENTS,
       },
     });
 

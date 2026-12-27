@@ -1,5 +1,6 @@
 import prisma from "../lib/db.js";
 import { legacyUser, legacyDoctor } from "../lib/legacyShape.js";
+import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 
 //************* GET ALL USER **********/
 export const getAllUser = async (req, res, next) => {
@@ -71,7 +72,7 @@ export const changeAccountStatus = async (req, res) => {
           userId: doctor.userId,
           type: "doctor-account-request-updated",
           message: `Your doctor account request has ${status}.`,
-          onClickPath: "/notifications",
+          onClickPath: NOTIFICATION_PATHS.NOTIFICATIONS,
         },
       }),
     ]);

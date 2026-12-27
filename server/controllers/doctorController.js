@@ -1,6 +1,7 @@
 import prisma from "../lib/db.js";
 import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
+import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 
 // Profile fields a doctor may change. Anything else in the form is ignored.
 const PROFILE_FIELDS = [
@@ -219,7 +220,7 @@ export const updateAppointmentStatus = async (req, res) => {
         userId: appointment.userId,
         type: "status-updated",
         message: `Your Appointment has been ${status}`,
-        onClickPath: "doctor-appointments",
+        onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
       },
     });
 
