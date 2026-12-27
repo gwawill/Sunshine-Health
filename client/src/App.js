@@ -12,6 +12,7 @@ import ApplyDoctor from "./Pages/ApplyDoctor";
 import Notification from "./Pages/Notification";
 import Users from "./Pages/admin/Users";
 import Doctors from "./Pages/admin/Doctors";
+import SafetyDashboard from "./Pages/admin/SafetyDashboard";
 import DoctorProfile from "./Pages/doctor/DoctorProfile";
 import BookingPage from "./Pages/BookingPage";
 import Appointments from "./Pages/Appointments";
@@ -51,6 +52,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Users />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/safety"
+          element={
+            <ProtectedRoute>
+              <SafetyDashboard />
             </ProtectedRoute>
           }
         />

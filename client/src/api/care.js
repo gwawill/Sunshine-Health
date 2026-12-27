@@ -120,3 +120,15 @@ export const getBookingPlan = async (bookingId) => {
   const response = await axios.get(`/care/bookings/${bookingId}/plan`, authHeader());
   return response.data;
 };
+
+// ************* ADMIN: SAFETY DASHBOARD (T20) **************/
+export const getSafety = async (part, params) => {
+  const response = await axios.get(`/admin/safety/${part}`, { ...authHeader(), params });
+  return response.data;
+};
+
+// settings: { riskThreshold, mediumFrom }
+export const saveSafetySettings = async (settings) => {
+  const response = await axios.put("/admin/safety/settings", settings, authHeader());
+  return response.data;
+};

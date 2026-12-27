@@ -79,6 +79,11 @@ const Layout = ({ children }) => {
       icon: "ri-alarm-warning-line",
     },
     {
+      name: "Safety",
+      path: "/admin/safety",
+      icon: "ri-shield-check-line",
+    },
+    {
       name: "Profile",
       path: "/profile",
       icon: "ri-profile-line",
