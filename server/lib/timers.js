@@ -1,6 +1,7 @@
 // Small timers that run inside the server (design 8.7).
 // Today: end chats whose time is over (T10), and send AI summary jobs
-// again if they got stuck (T13).
+// again if they got stuck (T13), move open alerts on and tell the admin
+// about late reviews (T16).
 // Later steps add alert timers, the review deadline and reminders.
 // From T23 they move to their own "scheduler" process.
 //
@@ -10,6 +11,7 @@
 import prisma from "./db.js";
 import { endChat } from "./chatEnd.js";
 import { requeueStuckAnalyses } from "./analysisStart.js";
+import { runAlertTimers, runReviewDeadlines } from "./alertTimers.js";
 
 // How often the timers run. Default: every minute.
 export const timerIntervalMs = (env = process.env) => {
@@ -61,6 +63,8 @@ export const startTimers = (intervalMs = timerIntervalMs()) => {
   const jobs = [
     makeGuardedJob("chat timeouts", () => runChatTimeouts()),
     makeGuardedJob("stuck AI summaries", () => requeueStuckAnalyses()),
+    makeGuardedJob("alert timers", () => runAlertTimers()),
+    makeGuardedJob("review deadlines", () => runReviewDeadlines()),
   ];
   const runAll = () => jobs.forEach((job) => job());
   const handle = setInterval(runAll, intervalMs);

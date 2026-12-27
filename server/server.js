@@ -6,6 +6,7 @@ import { loadKey } from "./lib/crypto.js";
 import prisma from "./lib/db.js";
 import { initSocket } from "./socket/index.js";
 import { startTimers, timerIntervalMs } from "./lib/timers.js";
+import { alertTiming } from "./lib/alerts.js";
 
 //******** CHECK .ENV *******/
 // Stop at once if a required key is missing,
@@ -14,6 +15,7 @@ try {
   checkEnv(SERVER_KEYS);
   loadKey();
   timerIntervalMs();
+  alertTiming();
 } catch (err) {
   console.error(err.message.bgRed.white);
   process.exit(1);
