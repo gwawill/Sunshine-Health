@@ -132,3 +132,9 @@ export const saveSafetySettings = async (settings) => {
   const response = await axios.put("/admin/safety/settings", settings, authHeader());
   return response.data;
 };
+
+// ************* DOCTOR: ONE PATIENT'S PROGRESS (T21) **************/
+export const getPatientProgress = async (patientId) => {
+  const response = await axios.get(`/care/patients/${patientId}/progress`, authHeader());
+  return response.data;
+};

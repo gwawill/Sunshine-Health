@@ -21,6 +21,7 @@ import UserProfile from "./Pages/UserProfile";
 import ChatRoom from "./Pages/ChatRoom";
 import ReviewList from "./Pages/doctor/ReviewList";
 import ReviewPage from "./Pages/doctor/ReviewPage";
+import PatientProgress from "./Pages/doctor/PatientProgress";
 import AlertList from "./Pages/AlertList";
 import MyPlan from "./Pages/MyPlan";
 
@@ -140,6 +141,14 @@ function App() {
           element={
             <ProtectedRoute>
               <ReviewPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/patients/:patientId"
+          element={
+            <ProtectedRoute>
+              <PatientProgress />
             </ProtectedRoute>
           }
         />

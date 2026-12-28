@@ -2,6 +2,7 @@ import prisma from "../lib/db.js";
 import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
+import { recentTrends } from "./progressController.js";
 
 // Profile fields a doctor may change. Anything else in the form is ignored.
 const PROFILE_FIELDS = [
@@ -164,7 +165,11 @@ export const getDoctorAppointments = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Doctor Appointments Fetched Successfully!",
-      data: doctorAppointments.map(legacyBooking),
+      //The last few scores of each patient, for the trend line (T21)
+      data: await (async () => {
+        const trends = await recentTrends(prisma, [...new Set(doctorAppointments.map((b) => b.userId))]);
+        return doctorAppointments.map((b) => ({ ...legacyBooking(b), trend: trends[b.userId] ?? [] }));
+      })(),
     });
   } catch (err) {
     return res.status(500).json({

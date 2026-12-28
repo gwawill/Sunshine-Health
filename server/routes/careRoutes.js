@@ -17,6 +17,7 @@ import {
   postBookingAssessment,
   getBookingPlan,
 } from "../controllers/nextVisitController.js";
+import { getPatientProgress } from "../controllers/progressController.js";
 
 // New care routes (design 9.2). Every route needs a login.
 // Each user only ever reads or writes their own records.
@@ -58,5 +59,8 @@ router.post("/bookings/:id/referral", requireRole("doctor"), postReferral);
 router.post("/referrals/:bookingId/confirm", postConfirmReferral);
 router.post("/bookings/:id/assessment", postBookingAssessment);
 router.get("/bookings/:id/plan", requireRole("doctor"), getBookingPlan);
+
+//Doctor: one patient's progress (T21)
+router.get("/patients/:patientId/progress", requireRole("doctor"), getPatientProgress);
 
 export default router;
