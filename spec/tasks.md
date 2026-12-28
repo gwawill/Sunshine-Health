@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -527,6 +527,76 @@ release) were removed on 2026-12-28: deployment is out of scope.
   - Check that the `CLAUDE.md` business logic still matches `spec/spec.md`.
 - Check: a fresh setup from the README works. Regression check.
 
+## Phase 9 — Real provider checks (added 2026-12-28)
+
+Today anyone can apply as a doctor with any name. The admin has nothing
+real to check. This phase adds the two US standards (spec B11, item 2):
+
+- **NPI** (National Provider Identifier): a public 10-digit number that
+  every US health provider has.
+- **State license**: the license type, state and number that allow the
+  person to practise.
+
+### T27 — NPI and license check for doctor applications
+
+- Needs: T26
+- Do:
+  - Database: new fields on `Doctor`, all optional so old rows still load:
+    `npi` (text, unique), `licenseType`, `licenseState` (2 letters),
+    `licenseNumber`, `licenseExpiresAt` (date), and the check result:
+    `npiCheck` (`match` / `mismatch` / `not-found` / `error`),
+    `npiCheckNote` (why, in plain words), `npiCheckedAt`.
+  - License types to pick from: psychiatrist (MD or DO), psychologist
+    (PhD or PsyD), clinical social worker (LCSW), counselor (LPC),
+    marriage and family therapist (LMFT), psychiatric nurse practitioner
+    (PMHNP). In mental health, many providers are not "doctors".
+  - Apply form (`ApplyDoctor.jsx`): the new fields, with short help text.
+  - Server checks on apply: the NPI has 10 digits and a correct check
+    digit (the standard NPI formula), the state is a real US state, the
+    expiry date is in the future, and the NPI is not used by another
+    account.
+  - Automatic NPI lookup: the server asks the public NPI Registry
+    (`https://npiregistry.cms.hhs.gov/api/?version=2.1&number=...`,
+    free, no key). It sends only the NPI, never patient data.
+    It checks that:
+    1. the NPI exists and is active,
+    2. it belongs to a person (not an organization),
+    3. the last name matches the application,
+    4. one of its listed licenses has the same state and number.
+    The result is saved with the application. If the registry cannot be
+    reached, the result is `error` and the application is still saved.
+  - New `.env` key `NPI_REGISTRY_URL` (default: the address above), so
+    tests can use a fake registry.
+  - Admin Doctors page: shows the NPI, the license and the check result
+    (green = match, red = anything else, with the reason). A
+    "Check again" button. A link to the NPI Registry page for that NPI,
+    and a reminder to check the license on the state board's website.
+    Approving a doctor whose check is not `match` asks the admin to
+    confirm first.
+  - License expiry (server timer):
+    - 30 days before: one notification to the doctor and the admins.
+    - After it expires: the doctor is hidden from the booking list, and
+      new bookings with them are refused, until the doctor enters a new
+      expiry date. Visits already booked stay.
+  - Doctor profile: the NPI and license number cannot be changed there
+    (they define who the doctor is; ask the admin). A new expiry date can
+    be entered; it runs the check again and tells the admins.
+  - No document uploads (no Supabase storage, see the technology rules).
+  - Update regression check step 2 above: apply with an NPI and license.
+  - README: the new fields, the check, and the new `.env` key.
+- Check:
+  - A broken NPI (wrong check digit) is refused at once (422).
+  - With a fake registry: a matching NPI gives `match`; a wrong last name
+    or license gives `mismatch`; an unknown NPI gives `not-found`;
+    a registry that is down gives `error`, and the application is saved.
+  - The same NPI cannot be used by a second account.
+  - The admin sees the result and can check again.
+  - An expired license hides the doctor from booking; a new date brings
+    them back.
+  - Server tests and browser tests (with a fake registry in `e2e/`).
+  - Regression check.
+- Spec: B11, item 2.
+
 ---
 
 ## Order at a glance
@@ -540,6 +610,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T17 -> T18 -> T19 -> T20              Phase 6: between visits
             -> T21 -> T22                            Phase 7: progress and speed
             -> T25 -> T26                            Phase 8: tests and docs
+            -> T27                                   Phase 9: real provider checks
 ```
 
 We do them one by one, in this order, even where two could run side by side.

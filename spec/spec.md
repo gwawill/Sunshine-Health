@@ -454,3 +454,11 @@ The user made these changes after T08:
    process, worker scaling) and T24 (blue/green release) are removed.
    The app runs as two processes started by hand: the server (with its
    timers) and the worker. Deployment is out of scope (B8).
+2. **Real provider checks** (planned as T27). A doctor application needs
+   an NPI (the public 10-digit US provider number) and a state license
+   (type, state, number, expiry). The server checks the NPI against the
+   public NPI Registry: active, a person, same last name, same license.
+   The admin still approves, and checks the license on the state board's
+   website. An expired license hides the doctor from booking.
+   Many mental health providers are not doctors (psychologists,
+   counselors, social workers), so the license type is a choice.
