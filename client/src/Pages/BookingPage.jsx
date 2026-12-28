@@ -29,6 +29,8 @@ const BookingPage = () => {
   const [isAvailable, setIsAvailable] = useState(false);
   // undefined = still loading, null = none in the last 14 days
   const [assessment, setAssessment] = useState(undefined);
+  // true while the patient answers the questions again
+  const [redo, setRedo] = useState(false);
 
   //Fetching my assessment from the last 14 days (spec story 1)
   const fetchCurrentAssessment = async () => {
@@ -157,8 +159,33 @@ const BookingPage = () => {
           )}
           {/* No check-in in the last 14 days: show the form (spec story 1) */}
           {assessment === null && <AssessmentForm onSubmitted={setAssessment} />}
-          {assessment && (
-            <Card icon="ri-questionnaire-line" tone="teal" title="Your answers are ready" sub={`Answered ${moment(assessment.createdAt).format("DD-MM-YYYY")} · valid until ${moment(assessment.validUntil).format("DD-MM-YYYY")}`}>
+          {/* Answer again within the 14 days. The new answers count for this
+              booking and later ones. Bookings already made keep their answers. */}
+          {assessment && redo && (
+            <>
+              <div className="sh-actions">
+                <Button onClick={() => setRedo(false)}>Keep my answers from {moment(assessment.createdAt).format("DD-MM-YYYY")}</Button>
+              </div>
+              <AssessmentForm
+                onSubmitted={(fresh) => {
+                  setAssessment(fresh);
+                  setRedo(false);
+                }}
+              />
+            </>
+          )}
+          {assessment && !redo && (
+            <Card
+              icon="ri-questionnaire-line"
+              tone="teal"
+              title="Your answers are ready"
+              sub={`Answered ${moment(assessment.createdAt).format("DD-MM-YYYY")} · valid until ${moment(assessment.validUntil).format("DD-MM-YYYY")}`}
+              extra={
+                <Button size="small" onClick={() => setRedo(true)}>
+                  Answer again
+                </Button>
+              }
+            >
               <div className="sh-actions">
                 <Tag tone="grey">
                   PHQ-9 {assessment.phq9Total} · {assessment.phq9Label}
