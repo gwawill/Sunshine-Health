@@ -70,13 +70,14 @@ commit messages.
 
 A doctor appointment booking app.
 
-- `server/` — Node.js, Express, MongoDB (Mongoose). JavaScript (ES modules).
-  MongoDB is being replaced by PostgreSQL in task T02 (see below).
+- `server/` — Node.js, Express, PostgreSQL through Prisma. JavaScript (ES modules).
+  MongoDB was replaced in task T02 (see below).
 - `client/` — React (Create React App), Ant Design, Redux. JavaScript.
 - Roles: patient (normal user), doctor, admin. There is **no on-call doctor**.
 - Patients book appointments. Doctors accept or reject them.
   Admins approve doctor applications.
-- Appointment status today: `pending`, `approved`, `rejected`.
+- Appointment status before this work: `pending`, `approved`, `rejected`.
+  We added `completed` and `missed` (rule 5 below).
 
 ### What we are adding
 
@@ -135,6 +136,8 @@ If the two disagree, `spec/spec.md` wins.
 6. **After the chat, the LLM runs once**, in the background (RabbitMQ worker).
    - Before the call: remove PHI (name, email, phone and so on).
      Only use an LLM provider that signed a BAA (a HIPAA data agreement).
+     Today it is OpenRouter, with fake data only, in development only
+     (no BAA). The worker refuses it elsewhere unless `LLM_BAA_SIGNED=true`.
      Log every call in an audit log with the user's role.
    - It returns a summary, a risk score (0–100) and a plan.
      First visit: a new plan. Later visits: changes to the current plan.

@@ -1,71 +1,266 @@
-# Sunshine Health - Doctor Appointment Booking App
+# Sunshine Health
 
-Welcome to Sunshine Health! This is a Doctor Appointment Booking App designed to streamline the process of scheduling appointments with healthcare professionals. With MongoDB for flexible data handling, React and Ant Design for dynamic UI components, and Node.js with Express for a scalable server, Sunshine Health offers a robust solution for both users and administrators.
+Sunshine Health is a doctor appointment app with AI-assisted mental health
+care. Patients book visits and chat with their doctor. After the chat, an AI
+drafts a summary and a care plan. The doctor checks and approves it before
+the patient sees anything.
 
-![Sunshine Health dashboard](client/src/Assets/screenshot.png)
+The AI only drafts. Scores and safety rules are plain code, and a doctor
+approves every result.
+
+![A doctor reviews the AI draft: summary, plan, risk score and the approve button](client/src/Assets/screenshot.png)
+
+*The doctor's review screen. The AI drafted the summary and plan after the chat.
+The doctor edits it, marks the risk level right or wrong, and approves it.
+The patient and doctor are demo data.*
+
+The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
+[`spec/design.md`](spec/design.md).
 
 ## Features
 
-- **Appointment Booking**: Users can easily schedule appointments with healthcare professionals through the webiste.
-- **Flexible Data Handling**: MongoDB is used to efficiently manage and store data, providing flexibility and scalability.
-- **Dynamic UI Components**: React and Ant Design are utilized to create a dynamic and user-friendly interface for seamless navigation.
-- **Scalable Server**: Node.js with Express ensures a scalable and efficient server-side architecture.
-- **Intuitive Admin Panel**: Administrators have access to an intuitive admin panel for easy management of appointments and users.
-- **Real-Time Notifications**: The app incorporates a notification system to provide users with real-time updates regarding their appointments.
+### For patients
 
+- Book a visit with an approved doctor.
+- Answer two short questionnaires when booking: PHQ-9 (mood) and GAD-7
+  (worry). The answers count for 14 days.
+- See the crisis line (988) at once if the answers show high risk.
+- Chat with the doctor during the booked time. The chat opens only when
+  both people are there.
+- See the care plan after the doctor approves it. Tick off daily tasks.
+- Do a short check-in each week: mood (1 to 5) and the self-harm question.
+- Confirm a referral to another doctor.
 
-## Installation
+### For doctors
 
-### Backend
+- Apply to be a doctor. The admin approves.
+- See each booking with its scores and a red "High risk" tag when needed.
+  Accept or reject it.
+- Chat with the patient, then click "Finish".
+- Review the AI draft: edit the summary and plan, mark the risk level right
+  or wrong, then approve. If the AI fails, write it by hand.
+- Get alerts for high-risk patients and acknowledge them.
+- See each patient's score trends, moods and finished tasks.
+- Book a follow-up visit, or refer the patient to another doctor.
 
-1. Clone the repository
+### For admins
 
-   ```bash
-   git clone https://github.com/your-username/Sunshine-Health.git
-   cd Sunshine-Health
-   
-2. Navigate to the server directory
-   ```bash
-   cd server
-   
-3. Install backend dependencies
-   ```bash
-   npm install
+- Approve doctor applications. See all users and doctors.
+- Safety dashboard: open alerts, late reviews, the audit log and the
+  doctors' right/wrong marks.
+- Change the risk threshold. The question 9 (self-harm) rule is locked and
+  can never be turned off.
+- Act as the backup when a doctor does not acknowledge an alert.
 
-4. Create a .env file in the server directory and add the following environment variables
-   ```bash
-   PORT=8080
-   MONGO_URL=your_mongodb_connection_string
-   JWT_SECRET=your_jwt_secret
-   NODE_ENV=development
-   DEV_MODE=development
-   FRONTEND_URL=http://localhost:3000
+### Safety and privacy
 
-5. Start the backend server
-   ```bash
-   nodemon || node app.js
+- Sensitive data (answers, chat messages, summaries, plans) is encrypted in
+  the database.
+- Names, emails and phone numbers are removed before anything goes to the AI.
+- Every AI call and every sensitive action is written to an audit log.
+- Alert emails never hold patient details. They only say "please log in".
 
-### Frontend
+## How it is built
 
-1. Navigate to the client directory
+| Part | What it uses |
+| --- | --- |
+| `client/` | React (Create React App), Ant Design, Redux. JavaScript. |
+| `server/` | Node.js, Express, Socket.IO (chat only). JavaScript (ES modules). |
+| Database | PostgreSQL on Supabase, used through Prisma. |
+| Background work | RabbitMQ (a message queue), with a separate worker process. |
+| AI | OpenRouter (development only, see below). |
+| Email | Any SMTP server. |
 
-   ```bash
-   cd ../client
-2. Install frontend dependencies
+The app runs as two processes, both started by hand:
 
-   ```bash
-   npm install
+1. **The server.** It answers the website, runs the chat, and checks the
+   timers every minute (chat end, alerts, late reviews, reminders).
+2. **The worker.** It takes jobs from RabbitMQ: the AI summary after each
+   chat, and alert emails. Slow work happens here, so the website stays fast.
 
-3. Create a .env file in the client directory and add the following
+**About the AI provider.** OpenRouter has not signed a HIPAA agreement (BAA).
+So in development it may only get fake data. Outside development, the worker
+refuses to call it unless `LLM_BAA_SIGNED=true` is set. Only set that with a
+real signed agreement.
 
-   ```bash
-   REACT_APP_BASE_URL=http://localhost:8080/api/v1
-   
-4. Start the frontend development server
+## Setup
 
-   ```bash
-   npm start
+### What you need
 
+- Node.js 22.18 or newer (we use Node 24).
+- A Supabase project (only its PostgreSQL database is used). Use a
+  development project, not production.
+- A RabbitMQ service, for example CloudAMQP.
+- For the AI summary: an OpenRouter API key.
+- For alert emails: an SMTP server. For testing, use a test inbox such as
+  Mailtrap, so nothing reaches real people.
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/gwawill/Sunshine-Health.git
+cd Sunshine-Health
+```
+
+### 2. The server
+
+```bash
+cd server
+npm install
+```
+
+Copy `server/.env.example` to `server/.env` and fill it in. The keys are
+explained in the next section.
+
+Make the database tables and the first admin account:
+
+```bash
+npm run db:setup
+```
+
+This runs the migrations, then creates the admin from `ADMIN_EMAIL` and
+`ADMIN_PASSWORD`. You can run `npm run db:seed` again later; it does not
+change an existing admin's password.
+
+Migrations use Supabase's port 5432. If that port is blocked on your
+network, you get error P1001. Try another network, or set `DIRECT_URL`.
+
+Start the server:
+
+```bash
+npm start            # or: npm run server  (restarts on file changes)
+```
+
+Check it works: open <http://localhost:8080/api/v1/health>. It should say
+the database is `up`.
+
+### 3. The worker
+
+In a second terminal:
+
+```bash
+cd server
+npm run worker
+```
+
+Without the worker, chats still end, but no AI summary is made and no alert
+emails are sent. The jobs wait in RabbitMQ until the worker starts.
+
+### 4. The website
+
+```bash
+cd client
+npm install
+```
+
+Make `client/.env` with the server's address:
+
+```bash
+REACT_APP_BASE_URL=http://localhost:8080/api/v1
+```
+
+Start it:
+
+```bash
+npm start
+```
+
+It opens on <http://localhost:3000>. Log in with the admin account, or
+register a new user.
+
+## The `.env` keys (server)
+
+`server/.env.example` has every key with notes. In short:
+
+### Needed
+
+| Key | What it is |
+| --- | --- |
+| `DATABASE_URL` | Supabase "Transaction pooler" address (port 6543). |
+| `JWT_SECRET` | A long random text. Signs the login tokens. |
+| `DATA_ENCRYPTION_KEY` | 32 random bytes in base64. Encrypts sensitive fields. Keep a backup: without it, the data cannot be read. |
+| `RABBITMQ_URL` | The RabbitMQ address (`amqps://...`). |
+
+Make an encryption key with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+The server and the worker stop at start-up with a clear message if a needed
+key is missing.
+
+### AI (worker)
+
+| Key | What it is |
+| --- | --- |
+| `OPENROUTER_API_KEY` | Your OpenRouter key. |
+| `OPENROUTER_MODEL` | The model name, for example `anthropic/claude-haiku-5.5`. |
+| `OPENROUTER_BASE_URL` | Default `https://openrouter.ai/api/v1`. |
+| `LLM_BAA_SIGNED` | `true` only with a real signed BAA. Default `false`. |
+| `LLM_ZDR` | Use only providers that keep no data. Default `true`. |
+| `LLM_TIMEOUT_MS` | How long to wait for the AI. Default 60000 (60 s). |
+
+### Email (worker)
+
+`SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASS`,
+`SMTP_SECURE` (`true` only for port 465) and `MAIL_FROM`.
+Without `SMTP_HOST`, emails fail but in-app alerts still work.
+
+### First admin
+
+`ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD`, used by `db:setup` and
+`db:seed`. Leave `ADMIN_EMAIL` empty to skip.
+
+### Optional
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `PORT` | 8080 | The server's port. |
+| `NODE_ENV` | | `development` allows the AI without a BAA (fake data only). |
+| `DEV_MODE` | | Only shown in the start-up message. |
+| `FRONTEND_URL` | any | The website's address. Only this site may open the chat connection. |
+| `DIRECT_URL` | port 5432 | A different database address for migrations. |
+| `DATABASE_CA_CERT` | | Path to Supabase's SSL certificate, to check the database is real. |
+| `DATABASE_APP_NAME` | `sunshine-health` | The name shown in the database's connection list. |
+| `APPOINTMENT_MINUTES` | 60 | How long a visit lasts. |
+| `TIMER_INTERVAL_MS` | 60000 | How often the server checks its timers. |
+| `ALERT_RESEND_MINUTES` | 15 | Not acknowledged: send the alert to the doctor again. |
+| `ALERT_ADMIN_MINUTES` | 30 | Still not acknowledged: alert every admin. |
+| `ALERT_ADMIN_REPEAT_MINUTES` | 15 | Then remind the admins this often. |
+| `WORKER_PREFETCH` | 1 | How many jobs the worker takes at once. |
+| `QUEUE_PREFIX` | | A prefix for queue names, to keep test runs apart. |
+
+### Website (`client/.env`)
+
+| Key | What it is |
+| --- | --- |
+| `REACT_APP_BASE_URL` | The server's API address, for example `http://localhost:8080/api/v1`. |
+
+## Tests
+
+Server tests (no database or network needed):
+
+```bash
+cd server
+npm test
+```
+
+Browser tests with Cypress:
+
+```bash
+cd client
+npm run e2e                 # add "-- --no-build" to skip the website build
+```
+
+This builds the website and starts a fake AI, the server, the worker and a
+web server on ports 8090 to 8092. Then it runs every test in a hidden
+browser. It needs `server/.env` (it uses that database and RabbitMQ). It
+only touches its own test users (`e2e-...@test.local`) and deletes them
+before and after each run. No real AI call or email is made.
+
+On a new computer, newer npm versions may skip downloading the Cypress app.
+If Cypress says it is missing, run `npx cypress install` once.
 
 ## Speed
 
@@ -101,27 +296,17 @@ Most of the remaining time is the trip to the faraway database (about
 0.32 s per call).
 
 
-## Contributing
-
-Contributions are welcome! If you'd like to contribute to Sunshine Health, please follow these steps:
-
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/your-feature-name`).
-3. Make your changes and commit them (`git commit -m 'Add new feature'`).
-4. Push to the branch (`git push origin feature/your-feature-name`).
-5. Create a new Pull Request.
-
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE)
+file.
 
-## Acknowledgements
+## Thanks to
 
-- [MongoDB](https://www.mongodb.com/)
-- [React](https://reactjs.org/)
-- [Ant Design](https://ant.design/)
-- [Node.js](https://nodejs.org/)
-- [Express](https://expressjs.com/)
-
-
-Thank you for using Sunshine Health!
+- [React](https://react.dev/), [Ant Design](https://ant.design/) and
+  [Redux](https://redux.js.org/)
+- [Node.js](https://nodejs.org/), [Express](https://expressjs.com/) and
+  [Socket.IO](https://socket.io/)
+- [Prisma](https://www.prisma.io/), [PostgreSQL](https://www.postgresql.org/)
+  and [Supabase](https://supabase.com/)
+- [RabbitMQ](https://www.rabbitmq.com/)
