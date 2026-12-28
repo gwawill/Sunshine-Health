@@ -25,3 +25,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .vercel
+
+# browser tests (T25)
+/e2e/.build
+/cypress/screenshots
+/cypress/videos
+/cypress/downloads

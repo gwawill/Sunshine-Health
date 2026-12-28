@@ -1,0 +1,153 @@
+// The whole care journey, in order (task T25, spec story 13):
+// booking with the questions -> doctor accepts -> chat -> finish ->
+// AI summary (fake AI) -> doctor review -> patient sees the plan ->
+// weekly check-in with high risk -> doctor acknowledges the alert.
+//
+// The steps share one set of test users, so they run in this order.
+
+const pad = (n) => String(n).padStart(2, "0");
+const tomorrow = () => {
+  const d = new Date(Date.now() + 86400000);
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+};
+
+describe("Care journey", { testIsolation: false }, () => {
+  let seed;
+  let bookingId;
+  let analysisId;
+
+  before(() => {
+    cy.task("seed").then((s) => (seed = s));
+  });
+
+  after(() => {
+    cy.task("chat:close", "patient");
+  });
+
+  it("patient answers the questions and books a visit", () => {
+    const { patient } = seed.users;
+    cy.visitAs(patient, `/doctor/book-appointment/${seed.doctorId}`);
+    cy.contains("h3", `Dr. ${seed.doctorName}`);
+    cy.contains("Two short questionnaires");
+
+    // Booking is only possible after the questions.
+    cy.contains("button", "Save my answers").should("be.disabled");
+    // "1: Several days" everywhere, but 0 for question 9 (self-harm).
+    cy.get('[role="radiogroup"]').should("have.length", 16).each((group) => {
+      cy.wrap(group).find('[aria-label^="1:"]').click();
+    });
+    cy.get('[aria-labelledby="phq9-q8"] [aria-label^="0:"]').click();
+    cy.contains("16 of 16 answered");
+    cy.contains("button", "Save my answers").click();
+
+    // The server scored it: PHQ-9 8 (mild), GAD-7 7 (mild). Not high risk.
+    cy.contains("Your answers are ready");
+    cy.contains("PHQ-9 8");
+    cy.contains("GAD-7 7");
+    cy.contains("988").should("not.exist");
+
+    cy.get(".ant-picker input").eq(0).click().type(`${tomorrow()}{enter}`);
+    cy.get(".ant-picker input").eq(1).click().type("10:00{enter}");
+    cy.contains("button", "Check availability").click();
+    cy.contains("This time is free.");
+    cy.contains("button", "Book appointment").click();
+    cy.location("pathname").should("eq", "/");
+
+    cy.visitAs(patient, "/appointments");
+    cy.contains("tr", seed.doctorName).should("contain", "Pending");
+  });
+
+  it("doctor sees the scores and accepts the booking", () => {
+    const { doctor, patient } = seed.users;
+    cy.api("GET", "/doctor/doctor-appointments", null, doctor).then((r) => {
+      expect(r.body.data).to.have.length(1);
+      bookingId = r.body.data[0]._id;
+    });
+    cy.visitAs(doctor, "/doctor/appointments");
+    cy.contains("tr", patient.name).as("row");
+    cy.get("@row").should("contain", "PHQ-9").and("contain", "8");
+    cy.get("@row").contains("button", "Accept").click();
+    cy.get("@row").should("contain", "Approved");
+    cy.get("@row").contains("Open chat");
+  });
+
+  it("chat: both people talk, then the doctor finishes", () => {
+    const { doctor, patient } = seed.users;
+    cy.task("db:startBookingNow", bookingId);
+
+    cy.visitAs(doctor, `/chat/${bookingId}`);
+    cy.contains("Waiting for the patient to join");
+    cy.get('textarea[aria-label="Message"]').should("be.disabled");
+
+    // The patient joins from a second connection.
+    cy.task("chat:join", { name: "patient", token: patient.token, bookingId }).should("eq", "patient");
+    cy.contains("The patient is here");
+
+    cy.task("chat:send", { name: "patient", bookingId, text: "I slept badly this week." });
+    cy.contains(".sh-msg.sh-them", "I slept badly this week.");
+
+    cy.get('textarea[aria-label="Message"]').type("Thanks for telling me. Let's talk about sleep.{enter}");
+    cy.contains(".sh-msg.sh-me", "Thanks for telling me.");
+    cy.task("chat:received", "patient").should("include", "Thanks for telling me. Let's talk about sleep.");
+
+    cy.contains("button", "Finish").click();
+    cy.confirmPopup("Finish");
+    cy.contains("The doctor ended the chat.");
+    cy.get('textarea[aria-label="Message"]').should("not.exist");
+  });
+
+  it("the AI summary is made in the background", () => {
+    const { doctor } = seed.users;
+    cy.task("waitForAnalysis", { token: doctor.token, bookingId }).then((id) => (analysisId = id));
+    cy.api("GET", "/auth/user-appointments", null, seed.users.patient).its("body.data.0.status").should("eq", "completed");
+  });
+
+  it("doctor reviews and approves the plan", () => {
+    const { doctor, patient } = seed.users;
+    cy.visitAs(doctor, "/doctor/reviews");
+    cy.contains("tr", patient.name).contains("button", "Review").click();
+    cy.location("pathname").should("eq", `/doctor/reviews/${analysisId}`);
+
+    // The fake AI's draft (see e2e/fake-llm.mjs).
+    cy.get("#summary").should("contain.value", "poor sleep and stress at work");
+    cy.contains("AI risk level");
+    cy.contains("Low");
+    cy.contains("Work stress");
+
+    cy.contains("button", "Right").click();
+    cy.contains("button", "Approve and send to the patient").click();
+    cy.confirmPopup("Approve");
+    cy.contains("Approved summary and plan");
+  });
+
+  it("patient sees the approved plan and ticks a task", () => {
+    const { patient } = seed.users;
+    cy.visitAs(patient, "/my-plan");
+    cy.contains("My care plan");
+    cy.contains("Sleep 7 hours most nights");
+    cy.contains("Not sleeping at all for two nights");
+    cy.get('[aria-label="Done today: Walk for 20 minutes"]').should("have.attr", "aria-pressed", "false").click();
+    cy.get('[aria-label="Done today: Walk for 20 minutes"]').should("have.attr", "aria-pressed", "true");
+  });
+
+  it("a very low mood check-in shows the crisis line and alerts the doctor", () => {
+    const { patient, doctor } = seed.users;
+    cy.visitAs(patient, "/my-plan");
+    cy.contains("Weekly check-in");
+    cy.contains("button", "Very low").click();
+    cy.get('[aria-label="Self-harm question"]').contains("button", "Not at all").click();
+    cy.contains("button", "Send check-in").click();
+    cy.contains("Your doctor has been asked to check on you.");
+    cy.contains("a", "988");
+
+    cy.visitAs(doctor, "/alerts");
+    cy.contains("tr", patient.name).as("alert");
+    cy.get("@alert").contains("button", "Acknowledge").click();
+    cy.confirmPopup("Yes, acknowledge");
+    cy.get("@alert").contains("button", "Acknowledge").should("not.exist");
+    cy.api("GET", "/alerts", null, doctor).then((r) => {
+      expect(r.body.data).to.have.length(1);
+      expect(r.body.data[0].status).to.eq("acknowledged");
+    });
+  });
+});
