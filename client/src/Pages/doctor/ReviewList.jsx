@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { Table, Tag, Tabs } from "antd";
+import { Button, Segmented, Table } from "antd";
+import { Avatar, Empty, Hero, Tag } from "../../components/theme/Blocks";
+import reviewsPicture from "../../Assets/photos/reviews.jpg";
+import emptyPicture from "../../Assets/photos/empty.jpg";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../../components/Layout";
@@ -12,17 +15,19 @@ import { getAnalyses } from "../../api/care";
 // "To review": the AI is done (or failed). "Reviewed": already approved.
 
 const STATUS = {
-  ready: { color: "blue", text: "Ready to review" },
-  failed: { color: "orange", text: "AI failed: write by hand" },
-  queued: { color: "default", text: "AI is working" },
-  processing: { color: "default", text: "AI is working" },
-  reviewed: { color: "green", text: "Reviewed" },
+  ready: ["info", "Ready to review"],
+  failed: ["grey", "AI failed: write by hand"],
+  queued: ["grey", "AI is working"],
+  processing: ["grey", "AI is working"],
+  reviewed: ["ok", "Reviewed"],
 };
-const RISK = { low: "green", medium: "gold", high: "red" };
+const RISK = { low: "ok", medium: "med", high: "high" };
 
 const ReviewList = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const [rows, setRows] = useState([]);
+  const [view, setView] = useState("todo");
 
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
@@ -41,25 +46,34 @@ const ReviewList = () => {
   /* eslint-enable react-hooks/exhaustive-deps */
 
   const columns = [
-    { title: "Patient", dataIndex: "patient", render: (p) => p?.name },
+    {
+      title: "Patient",
+      dataIndex: "patient",
+      render: (p) => (
+        <div className="sh-who">
+          <Avatar name={p?.name} />
+          {p?.name}
+        </div>
+      ),
+    },
     {
       title: "Appointment",
       dataIndex: "booking",
-      render: (b) => (b?.startAt ? moment(b.startAt).format("DD-MM-YYYY HH:mm") : "-"),
+      render: (b) => (b?.startAt ? moment(b.startAt).format("DD MMM · HH:mm") : "-"),
     },
     {
       title: "Status",
       dataIndex: "status",
-      render: (s) => <Tag color={STATUS[s]?.color}>{STATUS[s]?.text ?? s}</Tag>,
+      render: (s) => <Tag tone={STATUS[s]?.[0] ?? "grey"}>{STATUS[s]?.[1] ?? s}</Tag>,
     },
     {
       title: "AI risk",
       dataIndex: "riskLevel",
       render: (level, r) => (
-        <>
-          {level ? <Tag color={RISK[level]}>{level}</Tag> : <span className="text-muted">-</span>}
-          {r.medicationFlag && <Tag color="volcano">mentions medication</Tag>}
-        </>
+        <div className="sh-actions" style={{ gap: 6 }}>
+          {level ? <Tag tone={RISK[level]}>{level[0].toUpperCase() + level.slice(1)}{r.riskScore != null ? ` · ${r.riskScore}` : ""}</Tag> : <span style={{ color: "var(--sh-muted)" }}>—</span>}
+          {r.medicationFlag && <Tag tone="high">Mentions medication</Tag>}
+        </div>
       ),
     },
     {
@@ -67,12 +81,13 @@ const ReviewList = () => {
       dataIndex: "reviewDueAt",
       render: (due, r) =>
         r.status === "reviewed" ? (
-          <span className="text-muted">Done {moment(r.reviewedAt).format("DD-MM HH:mm")}</span>
+          <span style={{ color: "var(--sh-muted)" }}>Done {moment(r.reviewedAt).format("DD MMM HH:mm")}</span>
+        ) : r.overdue ? (
+          <Tag tone="high" icon="ri-time-line">
+            Late · {moment(due).format("DD MMM HH:mm")}
+          </Tag>
         ) : (
-          <span className={r.overdue ? "text-danger fw-bold" : ""}>
-            {moment(due).format("DD-MM-YYYY HH:mm")}
-            {r.overdue ? " (late)" : ""}
-          </span>
+          <span>{moment(due).format("DD MMM HH:mm")}</span>
         ),
     },
     {
@@ -80,33 +95,42 @@ const ReviewList = () => {
       dataIndex: "id",
       render: (id, r) =>
         ["ready", "failed", "reviewed"].includes(r.status) ? (
-          <Link className="btn btn-outline-primary btn-sm" to={`/doctor/reviews/${id}`}>
-            {r.status === "reviewed" ? "View" : "Review"}
-          </Link>
+          <Button size="small" type={r.status === "reviewed" ? "default" : "primary"} onClick={() => navigate(`/doctor/reviews/${id}`)}>
+            {r.status === "reviewed" ? "Open" : r.status === "failed" ? "Write by hand" : "Review"}
+          </Button>
         ) : null,
     },
   ];
 
   const todo = rows.filter((r) => r.status !== "reviewed");
   const done = rows.filter((r) => r.status === "reviewed");
-  const table = (data) => (
-    <Table columns={columns} dataSource={data} rowKey={(r) => r.id} scroll={{ x: "max-content" }} />
-  );
+  const shown = view === "todo" ? todo : done;
 
   return (
     <Layout>
-      <div className="table-responsive">
-        <h1 className="m-4 text-center">Chat summaries</h1>
-        <p className="text-center text-muted">
-          Please review each summary within 24 hours of the chat.
-        </p>
-        <Tabs
-          items={[
-            { key: "todo", label: `To review (${todo.length})`, children: table(todo) },
-            { key: "done", label: `Reviewed (${done.length})`, children: table(done) },
-          ]}
-        />
-      </div>
+      <Hero
+        kicker="After each chat"
+        kickerIcon="ri-sparkling-line"
+        title="Chat summaries to review"
+        text="The AI drafts a summary and a plan. You check, edit and approve it within 24 hours of the chat."
+        image={reviewsPicture}
+      />
+      <Segmented
+        value={view}
+        onChange={setView}
+        options={[
+          { label: `To review · ${todo.length}`, value: "todo" },
+          { label: `Reviewed · ${done.length}`, value: "done" },
+        ]}
+        style={{ width: "max-content", borderRadius: 999, padding: 4 }}
+      />
+      {shown.length > 0 ? (
+        <Table className="sh-table" columns={columns} dataSource={shown} rowKey={(r) => r.id} scroll={{ x: "max-content" }} />
+      ) : (
+        <div className="sh-card">
+          <Empty image={emptyPicture} title={view === "todo" ? "All reviewed" : "Nothing reviewed yet"} text={view === "todo" ? "New summaries appear here after each chat." : ""} />
+        </div>
+      )}
     </Layout>
   );
 };

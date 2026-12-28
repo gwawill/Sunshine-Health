@@ -1,34 +1,35 @@
 import React, { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { Alert, Checkbox, Empty } from "antd";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../components/Layout";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import { getMyPlan, tickTask } from "../api/care";
 import WeeklyCheckIn from "../components/care/WeeklyCheckIn";
+import { Avatar, Card, Empty, Hero, Stat, Tag } from "../components/theme/Blocks";
+import planPicture from "../Assets/photos/my-plan.jpg";
 
 // The patient's care plan (spec story 8). Only a plan the doctor has
 // approved is ever shown. The patient ticks off tasks each day.
 
 const today = () => moment().format("YYYY-MM-DD");
+// The last 7 days, oldest first, as "YYYY-MM-DD".
+const lastWeek = () => Array.from({ length: 7 }, (_, i) => moment().subtract(6 - i, "days").format("YYYY-MM-DD"));
 
-// How many of the last 7 days (today included) a task was done.
-const lastSevenDays = (doneDates) => {
-  const since = moment().subtract(6, "days").format("YYYY-MM-DD");
-  return doneDates.filter((d) => d >= since && d <= today()).length;
+// How many days in a row (up to today, or up to yesterday if today is not
+// finished yet) every task was done.
+const streak = (tasks) => {
+  if (!tasks.length) return 0;
+  const allDone = (day) => tasks.every((t) => t.doneDates.includes(day));
+  let n = 0;
+  let day = moment();
+  if (!allDone(day.format("YYYY-MM-DD"))) day = day.subtract(1, "day");
+  while (n < 365 && allDone(day.format("YYYY-MM-DD"))) {
+    n++;
+    day = day.subtract(1, "day");
+  }
+  return n;
 };
-
-const Section = ({ title, items }) => (
-  <div className="card p-3 mb-3">
-    <h4>{title}</h4>
-    <ul className="mb-0">
-      {items.map((item, i) => (
-        <li key={i}>{item}</li>
-      ))}
-    </ul>
-  </div>
-);
 
 const MyPlan = () => {
   const dispatch = useDispatch();
@@ -66,77 +67,131 @@ const MyPlan = () => {
 
   if (plan === undefined) return <Layout />;
 
+  if (plan === null) {
+    return (
+      <Layout>
+        <div className="sh-card">
+          <Empty
+            image={planPicture}
+            title="You have no care plan yet"
+            text="After your appointment, your doctor will prepare one for you. You'll get a notification."
+          />
+        </div>
+      </Layout>
+    );
+  }
+
+  const week = lastWeek();
+  const doneToday = plan.tasks.filter((t) => t.doneDates.includes(today())).length;
+  const doneThisWeek = plan.tasks.reduce((n, t) => n + week.filter((d) => t.doneDates.includes(d)).length, 0);
+  const days = streak(plan.tasks);
+  const doctorName = `${plan.doctor.firstName} ${plan.doctor.lastName}`;
+
   return (
     <Layout>
-      <div className="container mt-3" style={{ maxWidth: 800 }}>
-        <h1 className="text-center mb-1">My care plan</h1>
+      <Hero plain image={planPicture} title="My care plan">
+        <Tag tone="ok" icon="ri-shield-check-line">
+          Approved by your doctor
+        </Tag>
+        <div className="sh-who" style={{ marginTop: 10, fontWeight: 400, color: "var(--sh-muted)" }}>
+          <Avatar name={doctorName} size={30} />
+          <span>
+            From Dr. {doctorName} · updated {moment(plan.approvedAt).format("DD MMM")} · version {plan.version}
+          </span>
+        </div>
+      </Hero>
 
-        {plan === null ? (
-          <Empty
-            className="mt-5"
-            description="You have no care plan yet. After your appointment, your doctor will prepare one for you."
-          />
-        ) : (
-          <>
-            <p className="text-center text-muted">
-              From Dr. {plan.doctor.firstName} {plan.doctor.lastName} · updated{" "}
-              {moment(plan.approvedAt).format("DD-MM-YYYY")}
-            </p>
+      <div className="sh-stats">
+        <Stat icon="ri-calendar-event-line" value={moment(plan.nextAppointmentDate).format("DD MMM")} label="Next visit, suggested by your doctor" />
+        <Stat icon="ri-fire-line" tone="gold" value={`${days} ${days === 1 ? "day" : "days"}`} label="All tasks done in a row" />
+        <Stat icon="ri-checkbox-circle-line" tone="teal" value={`${doneThisWeek} / ${plan.tasks.length * 7}`} label="Tasks done in the last 7 days" />
+      </div>
 
-            <WeeklyCheckIn />
-
-            <Section title="Your goals" items={plan.goals} />
-
-            <div className="card p-3 mb-3">
-              <h4>Your tasks</h4>
-              <p className="text-muted mb-2">Tick each task when you have done it today.</p>
-              {plan.tasks.map((task) => {
-                const doneToday = task.doneDates.includes(today());
-                return (
-                  <div key={task.id} className="d-flex justify-content-between align-items-center border-bottom py-2">
-                    <Checkbox checked={doneToday} onChange={(e) => handleTick(task, e.target.checked)}>
-                      {task.text}
-                    </Checkbox>
-                    <small className="text-muted ms-2 text-nowrap">
-                      {lastSevenDays(task.doneDates)} of the last 7 days
-                    </small>
-                  </div>
-                );
-              })}
+      <div className="sh-grid2">
+        <div className="sh-col">
+          <Card icon="ri-task-line" tone="gold" title="Today's tasks" sub="Tick each one when it's done · dots show the last 7 days">
+            {plan.tasks.map((task) => {
+              const done = task.doneDates.includes(today());
+              return (
+                <div key={task.id} className={`sh-task ${done ? "sh-done" : ""}`}>
+                  <button
+                    type="button"
+                    className={`sh-tick ${done ? "sh-on" : ""}`}
+                    aria-pressed={done}
+                    aria-label={`Done today: ${task.text}`}
+                    onClick={() => handleTick(task, !done)}
+                  >
+                    {done && <i className="ri-check-line"></i>}
+                  </button>
+                  <span className="sh-tt">{task.text}</span>
+                  <span className="sh-dots" title="The last 7 days">
+                    {week.map((d) => (
+                      <span key={d} className={task.doneDates.includes(d) ? "sh-d" : ""}></span>
+                    ))}
+                  </span>
+                </div>
+              );
+            })}
+            <div className="sh-prog">
+              <div className="sh-bar">
+                <i style={{ width: `${plan.tasks.length ? Math.round((doneToday / plan.tasks.length) * 100) : 0}%` }}></i>
+              </div>
+              <span style={{ color: "var(--sh-muted)", fontSize: 13.5, whiteSpace: "nowrap" }}>
+                {doneToday} of {plan.tasks.length} done today
+              </span>
             </div>
+          </Card>
 
-            <Section title="What your doctor will do" items={plan.careSteps} />
+          <Card icon="ri-flag-2-line" title="Your goals">
+            <ul className="sh-list">
+              {plan.goals.map((g, i) => (
+                <li key={i}>
+                  <span className="sh-num">{i + 1}</span>
+                  {g}
+                </li>
+              ))}
+            </ul>
+          </Card>
 
-            <div className="card p-3 mb-3">
-              <h4>Warning signs</h4>
-              <ul>
-                {plan.warningSigns.map((w, i) => (
-                  <li key={i}>{w}</li>
-                ))}
-              </ul>
-              <Alert
-                type="warning"
-                showIcon
-                message="If you notice these signs, contact your doctor."
-                description={
-                  <>
-                    If you are thinking about suicide or hurting yourself, call or text{" "}
-                    <a href="tel:988"><b>988</b></a> now. If you are in danger right now, call{" "}
-                    <a href="tel:911"><b>911</b></a>.
-                  </>
-                }
-              />
+          <Card icon="ri-stethoscope-line" tone="teal" title="What your doctor will do">
+            <ul className="sh-list">
+              {plan.careSteps.map((c, i) => (
+                <li key={i}>
+                  <span className="sh-num sh-teal">{i + 1}</span>
+                  {c}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+
+        <div className="sh-col">
+          <WeeklyCheckIn />
+          <Card icon="ri-alarm-warning-line" tone="red" title="Warning signs" sub="If you notice these, contact your doctor">
+            <ul className="sh-list">
+              {plan.warningSigns.map((w, i) => (
+                <li key={i}>
+                  <span className="sh-dot-red"></span>
+                  {w}
+                </li>
+              ))}
+            </ul>
+            <div className="sh-crisis" style={{ marginTop: 14 }}>
+              <i className="ri-phone-line" style={{ color: "var(--sh-red)", fontSize: 18 }}></i>
+              <span>
+                <b>Need help now?</b> If you are thinking about suicide or hurting yourself, call or text{" "}
+                <a href="tel:988">
+                  <b>988</b>
+                </a>
+                . In danger right now, call{" "}
+                <a href="tel:911">
+                  <b>911</b>
+                </a>
+                .
+              </span>
             </div>
-
-            <div className="card p-3 mb-3">
-              <h4>Next appointment</h4>
-              <p className="mb-0">
-                Your doctor suggests your next appointment around{" "}
-                <b>{moment(plan.nextAppointmentDate).format("DD-MM-YYYY")}</b>.
-              </p>
-            </div>
-          </>
-        )}
+          </Card>
+        </div>
       </div>
     </Layout>
   );

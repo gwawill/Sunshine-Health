@@ -4,7 +4,9 @@ import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
 import { getDoctorAppointments, updateAppointmentStatus } from "../../api/api";
 import moment from "moment";
-import { Table, Tag } from "antd";
+import { Button, Segmented, Table } from "antd";
+import { Avatar, Empty, PageHeader, Stat, StatusTag, Tag } from "../../components/theme/Blocks";
+import appointmentsPicture from "../../Assets/photos/appointments.jpg";
 import toast from "react-hot-toast";
 import AssessmentBadge from "../../components/care/AssessmentBadge";
 import ChatLink from "../../components/care/ChatLink";
@@ -16,23 +18,24 @@ import { Link } from "react-router-dom";
 // (spec story 3, item 2). Only shown once there are two or more.
 const TrendCell = ({ record }) => {
   const phq = (record.trend ?? []).map((p) => p.phq9Total);
+  const up = phq.length > 1 && phq[phq.length - 1] > phq[0];
   return (
     <div className="d-flex align-items-center gap-2">
       {phq.length > 1 ? (
         <>
-          <Sparkline points={phq} />
-          <small className="text-muted">PHQ-9 {phq.join(" → ")}</small>
+          <Sparkline points={phq} color={up ? "#c81e1e" : "#0f766e"} max={Math.max(...phq, 1)} />
+          <small style={{ color: "var(--sh-muted)", whiteSpace: "nowrap" }}>{phq.join(" → ")}</small>
         </>
       ) : (
-        <small className="text-muted">First visit</small>
+        <small style={{ color: "var(--sh-muted)" }}>First visit</small>
       )}
-      <Link to={`/doctor/patients/${record.userId}`}>Progress</Link>
     </div>
   );
 };
 
 const DoctorAppointments = () => {
   const [appointments, setAppointments] = useState([]);
+  const [view, setView] = useState("all");
   const dispatch = useDispatch();
 
   //Fetch Doctor Appointments
@@ -75,32 +78,37 @@ const DoctorAppointments = () => {
   // Antd table design
   const columns = [
     {
-      title: "User Name",
+      title: "Patient",
       dataIndex: "name",
-      render: (text, record) => <span>{record.userInfo.name}</span>,
+      render: (text, record) => (
+        <div className="sh-who">
+          <Avatar name={record.userInfo.name} />
+          <span>
+            {/* The name opens the patient's progress page (spec story 11). */}
+            <Link to={`/doctor/patients/${record.userId}`} title="Open this patient's progress">
+              {record.userInfo.name}
+            </Link>
+            <small>{record.userInfo.email}</small>
+          </span>
+        </div>
+      ),
     },
     {
-      title: "Email",
-      dataIndex: "email",
-      render: (text, record) => <span>{record.userInfo.email}</span>,
-    },
-    {
-      title: "Date & Time",
+      title: "Date and time",
       dataIndex: "date",
       render: (text, record) => (
-        <span>
-          {moment(record.date).format("DD-MM-YYYY")} &nbsp;
-          {moment(record.time).format("HH:mm")}
+        <span style={{ whiteSpace: "nowrap" }}>
+          {moment(record.date).format("DD MMM")} · {moment(record.time).format("HH:mm")}
         </span>
       ),
     },
     {
       title: "Check-in",
       dataIndex: "assessment",
-      render: (text, record) => <AssessmentBadge assessment={record.assessment} />,
+      render: (text, record) => <AssessmentBadge assessment={record.assessment} showDate={false} stacked />,
     },
     {
-      title: "Trend",
+      title: "Trend (PHQ-9)",
       dataIndex: "trend",
       render: (text, record) => <TrendCell record={record} />,
     },
@@ -108,33 +116,27 @@ const DoctorAppointments = () => {
       title: "Status",
       dataIndex: "status",
       render: (text, record) => (
-        <span>
-          {text}
-          {record.followUpOfId && <Tag className="ms-2" color="green">Follow-up</Tag>}
-          {record.referredFromId && <Tag className="ms-2" color="purple">Referral</Tag>}
-        </span>
+        <div className="sh-actions" style={{ gap: 6 }}>
+          <StatusTag status={text} />
+          {record.followUpOfId && <Tag tone="info">Follow-up</Tag>}
+          {record.referredFromId && <Tag tone="info">Referral</Tag>}
+        </div>
       ),
     },
     {
       title: "Actions",
       dataIndex: "actions",
       render: (text, record) => (
-        <div className="d-flex">
+        <div className="sh-actions" style={{ gap: 6, flexWrap: "nowrap" }}>
           {record.status === "pending" && (
-            <div className="d-flex">
-              <button
-                className="btn btn-success mx-2"
-                onClick={() => handleStatus(record, "approved")}
-              >
-                Approved
-              </button>
-              <button
-                className="btn btn-danger"
-                onClick={() => handleStatus(record, "rejected")}
-              >
+            <>
+              <Button size="small" type="primary" style={{ background: "var(--sh-teal)" }} onClick={() => handleStatus(record, "approved")}>
+                Accept
+              </Button>
+              <Button size="small" danger onClick={() => handleStatus(record, "rejected")}>
                 Reject
-              </button>
-            </div>
+              </Button>
+            </>
           )}
           <PatientPlanButton bookingId={record._id} />
           <ChatLink booking={record} />
@@ -143,17 +145,43 @@ const DoctorAppointments = () => {
     },
   ];
 
+  // Small summary from the list itself.
+  const isToday = (b) => b.startAt && moment(b.startAt).isSame(moment(), "day");
+  const pending = appointments.filter((b) => b.status === "pending");
+  const today = appointments.filter((b) => b.status === "approved" && isToday(b));
+  const highRisk = appointments.filter((b) => ["pending", "approved"].includes(b.status) && b.assessment?.highRisk);
+  const shown = view === "pending" ? pending : view === "today" ? today : appointments;
+
   return (
     <Layout>
-      <div className="table-responsive">
-        <h1 className="m-4 text-center">Appointments List</h1>
-        <Table
-          columns={columns}
-          dataSource={appointments}
-          rowKey={(record) => record._id}
-          scroll={{ x: "max-content" }}
-        />
+      <PageHeader
+        title="Appointments"
+        subtitle="New requests, upcoming visits and past ones."
+        actions={
+          <Segmented
+            value={view}
+            onChange={setView}
+            options={[
+              { label: "All", value: "all" },
+              { label: `Pending · ${pending.length}`, value: "pending" },
+              { label: `Today · ${today.length}`, value: "today" },
+            ]}
+            style={{ borderRadius: 999, padding: 4 }}
+          />
+        }
+      />
+      <div className="sh-stats">
+        <Stat icon="ri-inbox-line" tone="gold" value={pending.length} label="New requests" />
+        <Stat icon="ri-calendar-event-line" value={today.length} label="Visits today" />
+        <Stat icon="ri-error-warning-line" tone="red" value={highRisk.length} label="Upcoming with a high-risk check-in" />
       </div>
+      {shown.length > 0 ? (
+        <Table className="sh-table" columns={columns} dataSource={shown} rowKey={(record) => record._id} scroll={{ x: "max-content" }} />
+      ) : (
+        <div className="sh-card">
+          <Empty image={appointmentsPicture} title="Nothing here" text={view === "all" ? "No appointments yet." : "No appointments in this view."} />
+        </div>
+      )}
     </Layout>
   );
 };

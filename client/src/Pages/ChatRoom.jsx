@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Alert, Input, Button, Tag, Popconfirm } from "antd";
+import { Alert, Input, Button, Popconfirm } from "antd";
+import { Avatar, Card, PageHeader } from "../components/theme/Blocks";
+import chatPicture from "../Assets/photos/chat.jpg";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../components/Layout";
@@ -119,98 +121,105 @@ const ChatRoom = () => {
 
   return (
     <Layout>
-      <div className="container mt-3" style={{ maxWidth: 800 }}>
-        <h1 className="text-center mb-3">Appointment chat</h1>
+      <PageHeader title="Appointment chat" subtitle="Private and encrypted. Open only during the booked time." />
+      {status === "connecting" && <Alert type="info" showIcon message="Joining the chat..." />}
+      {status === "closed" && <Alert type="warning" showIcon message={closedReason} />}
 
-        {status === "connecting" && <Alert type="info" message="Joining the chat..." />}
-        {status === "closed" && <Alert type="warning" showIcon message={closedReason} />}
-        {status === "open" && (
-          <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
-            <Tag color={otherIsHere ? "green" : "default"}>
-              {otherIsHere
-                ? `The ${otherRole} is here`
-                : `Waiting for the ${otherRole} to join...`}
-            </Tag>
-            {endsAt && (
-              <small className="text-muted">
-                The chat closes at {moment(endsAt).format("HH:mm")}.
-              </small>
-            )}
-            {role === "doctor" && (
-              <Popconfirm
-                title="End the chat for both of you?"
-                description="You cannot open it again."
-                okText="Finish"
-                cancelText="Cancel"
-                onConfirm={handleFinish}
-              >
-                <Button danger size="small" className="ms-auto">
-                  Finish
-                </Button>
-              </Popconfirm>
-            )}
-          </div>
-        )}
-
-        <div
-          className="card p-3 mb-2"
-          style={{ height: "55vh", overflowY: "auto" }}
-          aria-live="polite"
-        >
-          {messages.length === 0 && (
-            <p className="text-muted text-center mt-4">No messages yet.</p>
-          )}
-          {messages.map((m) => {
-            const mine = m.senderRole === role;
-            return (
-              <div
-                key={m.id}
-                className={`d-flex mb-2 ${mine ? "justify-content-end" : "justify-content-start"}`}
-              >
-                <div
-                  className="px-3 py-2"
-                  style={{
-                    maxWidth: "75%",
-                    borderRadius: 18,
-                    // Theme colors: my messages periwinkle-soft, the other person's lavender
-                    background: mine ? "var(--sh-main-soft)" : "var(--sh-lavender)",
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                  }}
+      <div className="sh-chat">
+        <div className="sh-card sh-chat-box">
+          <div className="sh-chat-head">
+            <Avatar name={otherRole ? otherRole[0].toUpperCase() + otherRole.slice(1) : "?"} />
+            <div>
+              <b>{otherRole === "doctor" ? "Your doctor" : otherRole === "patient" ? "Your patient" : "Chat"}</b>
+              <div style={{ color: "var(--sh-muted)", fontSize: 13.5 }}>
+                {status === "open"
+                  ? otherIsHere
+                    ? `The ${otherRole} is here`
+                    : `Waiting for the ${otherRole} to join...`
+                  : status === "closed"
+                  ? "This chat is closed"
+                  : "Connecting..."}
+                {status === "open" && otherIsHere && <span style={{ color: "var(--sh-teal)" }}> ●</span>}
+              </div>
+            </div>
+            <div className="sh-actions" style={{ marginLeft: "auto" }}>
+              {status === "open" && endsAt && (
+                <span className="sh-timer">
+                  <i className="ri-time-line"></i>Closes at {moment(endsAt).format("HH:mm")}
+                </span>
+              )}
+              {status === "open" && role === "doctor" && (
+                <Popconfirm
+                  title="End the chat for both of you?"
+                  description="You cannot open it again."
+                  okText="Finish"
+                  cancelText="Cancel"
+                  onConfirm={handleFinish}
                 >
-                  <small className="d-block text-muted">
-                    {nameOf(m.senderRole)} · {moment(m.sentAt).format("HH:mm")}
+                  <Button danger>Finish</Button>
+                </Popconfirm>
+              )}
+            </div>
+          </div>
+
+          <div className="sh-msgs" aria-live="polite">
+            {messages.length === 0 && <span className="sh-sys">No messages yet</span>}
+            {messages.map((m) => {
+              const mine = m.senderRole === role;
+              return (
+                <div key={m.id} className={`sh-msg ${mine ? "sh-me" : "sh-them"}`}>
+                  <small>
+                    {mine ? "You" : nameOf(m.senderRole)} · {moment(m.sentAt).format("HH:mm")}
                   </small>
                   {m.text}
                 </div>
-              </div>
-            );
-          })}
-          <div ref={bottomRef} />
+              );
+            })}
+            <div ref={bottomRef} />
+          </div>
+
+          {status === "open" && (
+            <div className="sh-composer">
+              <Input.TextArea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onPressEnter={(e) => {
+                  if (!e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder={otherIsHere ? "Write a message…" : "You can write when the other person joins."}
+                disabled={!otherIsHere}
+                maxLength={2000}
+                autoSize={{ minRows: 1, maxRows: 4 }}
+                aria-label="Message"
+                style={{ borderRadius: 18 }}
+              />
+              <Button type="primary" size="large" onClick={handleSend} disabled={!otherIsHere || !text.trim()} loading={sending}>
+                <i className="ri-send-plane-2-fill"></i> Send
+              </Button>
+            </div>
+          )}
         </div>
 
-        {status === "open" && (
-          <div className="d-flex gap-2">
-            <Input.TextArea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onPressEnter={(e) => {
-                if (!e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              placeholder={otherIsHere ? "Type a message..." : "You can write when the other person joins."}
-              disabled={!otherIsHere}
-              maxLength={2000}
-              autoSize={{ minRows: 1, maxRows: 4 }}
-              aria-label="Message"
-            />
-            <Button type="primary" onClick={handleSend} disabled={!otherIsHere || !text.trim()} loading={sending}>
-              Send
-            </Button>
-          </div>
-        )}
+        <div className="sh-col">
+          <Card icon="ri-information-line" title="About this chat">
+            <ul className="sh-list">
+              <li>
+                <i className="ri-lock-line" style={{ color: "var(--sh-main)" }}></i>Private and encrypted.
+              </li>
+              <li>
+                <i className="ri-time-line" style={{ color: "var(--sh-main)" }}></i>Open only during the visit, when both of you are here.
+              </li>
+              <li>
+                <i className="ri-sparkling-line" style={{ color: "var(--sh-main)" }}></i>
+                {role === "doctor" ? "After you finish, a summary and plan are drafted for your review." : "After the visit, your doctor sends you your plan."}
+              </li>
+            </ul>
+          </Card>
+          <img src={chatPicture} alt="" className="sh-photo" />
+        </div>
       </div>
     </Layout>
   );

@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from "react";
 import Layout from "../../components/Layout";
 import { changeAccountStatus, getAllDoctor } from "../../api/api";
-import { Table } from "antd";
+import { Button, Segmented, Table } from "antd";
+import { Avatar, PageHeader, StatusTag } from "../../components/theme/Blocks";
 import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
 import toast from "react-hot-toast";
 
 const Doctors = () => {
   const [doctors, setDoctors] = useState([]);
+  const [view, setView] = useState("all");
   const dispatch = useDispatch();
 
   //Fetch all doctors req
@@ -51,14 +53,19 @@ const Doctors = () => {
       title: "Name",
       dataIndex: "name",
       render: (text, record) => (
-        <span>
-          {record.firstName} {record.lastName}
-        </span>
+        <div className="sh-who">
+          <Avatar name={`${record.firstName} ${record.lastName}`} />
+          <span>
+            Dr. {record.firstName} {record.lastName}
+            <small>{record.specialization}</small>
+          </span>
+        </div>
       ),
     },
     {
       title: "Status",
       dataIndex: "status",
+      render: (status) => <StatusTag status={status} />,
     },
     {
       title: "Phone",
@@ -73,8 +80,9 @@ const Doctors = () => {
       dataIndex: "experience",
     },
     {
-      title: "Fees",
+      title: "Fee",
       dataIndex: "feePerConsultation",
+      render: (fee) => `$${fee}`,
     },
     {
       title: "Created",
@@ -84,34 +92,45 @@ const Doctors = () => {
     {
       title: "Actions",
       dataIndex: "actions",
-      render: (text, record) => (
-        <div className="d-flex">
-          {record.status === "pending" ? (
-            <button
-              className="btn btn-success"
-              onClick={() => handleAccountStatus(record, "approved")}
-            >
-              Apv.
-            </button>
-          ) : (
-            <button className="btn btn-danger">Rej.</button>
-          )}
-        </div>
-      ),
+      render: (text, record) =>
+        record.status === "pending" ? (
+          <Button size="small" type="primary" style={{ background: "var(--sh-teal)" }} onClick={() => handleAccountStatus(record, "approved")}>
+            Approve
+          </Button>
+        ) : (
+          <Button size="small" danger>
+            Reject
+          </Button>
+        ),
     },
   ];
 
+  const pending = doctors.filter((d) => d.status === "pending");
+
   return (
     <Layout>
-      <div className="table-responsive">
-        <h1>All Doctors</h1>
-        <Table
-          dataSource={doctors}
-          columns={columns}
-          rowKey={(record) => record._id}
-          scroll={{ x: "max-content" }}
-        />
-      </div>
+      <PageHeader
+        title="Doctors"
+        subtitle="Approve doctor applications."
+        actions={
+          <Segmented
+            value={view}
+            onChange={setView}
+            options={[
+              { label: `All · ${doctors.length}`, value: "all" },
+              { label: `Pending · ${pending.length}`, value: "pending" },
+            ]}
+            style={{ borderRadius: 999, padding: 4 }}
+          />
+        }
+      />
+      <Table
+        className="sh-table"
+        dataSource={view === "pending" ? pending : doctors}
+        columns={columns}
+        rowKey={(record) => record._id}
+        scroll={{ x: "max-content" }}
+      />
     </Layout>
   );
 };

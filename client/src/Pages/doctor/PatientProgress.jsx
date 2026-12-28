@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { Progress, Table, Tag } from "antd";
+import { Table } from "antd";
+import { Card, PageHeader, Tag } from "../../components/theme/Blocks";
+import progressPicture from "../../Assets/photos/progress.jpg";
 import moment from "moment";
 import Layout from "../../components/Layout";
 import TrendChart, { CHART } from "../../components/care/TrendChart";
@@ -47,79 +49,78 @@ const PatientProgress = () => {
     { name: "PHQ-9", color: CHART.blue, points: data.assessments.map((a) => ({ at: a.createdAt, value: a.phq9Total })) },
     { name: "GAD-7", color: CHART.orange, points: data.assessments.map((a) => ({ at: a.createdAt, value: a.gad7Total })) },
   ];
-  const moodSeries = [{ name: "Mood", color: CHART.blue, points: data.checkIns.map((c) => ({ at: c.weekStart, value: c.mood })) }];
+  const moodSeries = [{ name: "Mood", color: CHART.gold, points: data.checkIns.map((c) => ({ at: c.weekStart, value: c.mood })) }];
 
   const scoreColumns = [
     { title: "Date", dataIndex: "createdAt", render: (t) => moment(t).format("DD-MM-YYYY") },
     { title: "PHQ-9", dataIndex: "phq9Total", render: (v, r) => `${v} (${r.phq9Label})` },
     { title: "GAD-7", dataIndex: "gad7Total", render: (v, r) => `${v} (${r.gad7Label})` },
     { title: "Self-harm answer", dataIndex: "selfHarm" },
-    { title: "", dataIndex: "highRisk", render: (h) => h && <Tag color="red">High risk</Tag> },
+    { title: "", dataIndex: "highRisk", render: (h) => h && <Tag tone="high">High risk</Tag> },
   ];
   const checkInColumns = [
     { title: "Week of", dataIndex: "weekStart", render: (d) => moment(d).format("DD-MM-YYYY") },
     { title: "Mood", dataIndex: "mood", render: (m) => `${m} · ${MOODS[m]}` },
     { title: "Self-harm answer", dataIndex: "selfHarm" },
     { title: "Note", dataIndex: "note", render: (n) => n ?? "" },
-    { title: "", dataIndex: "highRisk", render: (h) => h && <Tag color="red">High risk</Tag> },
+    { title: "", dataIndex: "highRisk", render: (h) => h && <Tag tone="high">High risk</Tag> },
   ];
 
   return (
     <Layout>
-      <div className="container mt-3" style={{ maxWidth: 900 }}>
-        <h1 className="text-center mb-3">Progress: {data.patient.name}</h1>
+      <PageHeader
+        title={`Progress: ${data.patient.name}`}
+        subtitle="Questionnaires, weekly moods and tasks since the first visit."
+        image={progressPicture}
+      />
 
-        <div className="card p-3 mb-3">
-          <h4>Questionnaire scores</h4>
-          <p className="text-muted mb-2">Higher is worse. PHQ-9 (depression) goes to 27, GAD-7 (anxiety) to 21.</p>
-          <TrendChart title="PHQ-9 and GAD-7 over time" series={scoreSeries} yMax={27} yTicks={[0, 5, 10, 15, 20, 27]} />
+      <div className="sh-grid2">
+        <Card icon="ri-line-chart-line" title="Questionnaire scores" sub="Higher is worse · PHQ-9 (depression) up to 27 · GAD-7 (anxiety) up to 21">
+          <TrendChart title="PHQ-9 and GAD-7 over time" series={scoreSeries} yMax={27} yTicks={[0, 9, 18, 27]} />
           <details>
-            <summary>Show as a table</summary>
-            <Table className="mt-2" size="small" columns={scoreColumns} dataSource={[...data.assessments].reverse()} rowKey="id" pagination={false} scroll={{ x: "max-content" }} />
+            <summary style={{ cursor: "pointer", color: "var(--sh-main)", fontWeight: 700 }}>Show as a table</summary>
+            <Table style={{ marginTop: 8 }} size="small" columns={scoreColumns} dataSource={[...data.assessments].reverse()} rowKey="id" pagination={false} scroll={{ x: "max-content" }} />
           </details>
-        </div>
+        </Card>
 
-        <div className="card p-3 mb-3">
-          <h4>Weekly mood</h4>
-          <p className="text-muted mb-2">From the weekly check-in. 1 is very low, 5 is very good.</p>
+        <Card icon="ri-emotion-line" tone="gold" title="Weekly mood" sub="From the weekly check-in · 1 = very low, 5 = very good">
           {data.checkIns.length === 0 ? (
-            <p className="text-muted mb-0">No check-ins yet.</p>
+            <p style={{ color: "var(--sh-muted)", margin: 0 }}>No check-ins yet.</p>
           ) : (
             <>
-              <TrendChart title="Weekly mood" series={moodSeries} yMin={1} yMax={5} yTicks={[1, 2, 3, 4, 5]} height={180} />
+              <TrendChart title="Weekly mood" series={moodSeries} yMin={1} yMax={5} yTicks={[1, 2, 3, 4, 5]} height={200} />
               <details>
-                <summary>Show as a table</summary>
-                <Table className="mt-2" size="small" columns={checkInColumns} dataSource={[...data.checkIns].reverse()} rowKey="id" pagination={false} scroll={{ x: "max-content" }} />
+                <summary style={{ cursor: "pointer", color: "var(--sh-main)", fontWeight: 700 }}>Show as a table</summary>
+                <Table style={{ marginTop: 8 }} size="small" columns={checkInColumns} dataSource={[...data.checkIns].reverse()} rowKey="id" pagination={false} scroll={{ x: "max-content" }} />
               </details>
             </>
           )}
-        </div>
-
-        <div className="card p-3 mb-3">
-          <h4>Tasks</h4>
-          {data.plan ? (
-            <>
-              <p className="text-muted">
-                Plan version {data.plan.version} from Dr. {data.plan.doctor.firstName} {data.plan.doctor.lastName}, approved{" "}
-                {moment(data.plan.approvedAt).format("DD-MM-YYYY")}.
-              </p>
-              {data.plan.tasks.map((t) => (
-                <div key={t.text} className="mb-2">
-                  <div>{t.text}</div>
-                  <div className="d-flex align-items-center gap-2">
-                    <Progress percent={Math.round((t.lastSevenDays / 7) * 100)} showInfo={false} style={{ maxWidth: 240, margin: 0 }} />
-                    <small className="text-muted">
-                      {t.lastSevenDays} of the last 7 days · {t.sinceApproved} of {t.daysSinceApproved} days since the plan
-                    </small>
-                  </div>
-                </div>
-              ))}
-            </>
-          ) : (
-            <p className="text-muted mb-0">No approved plan yet.</p>
-          )}
-        </div>
+        </Card>
       </div>
+
+      <Card
+        icon="ri-task-line"
+        tone="teal"
+        title="Tasks"
+        sub={
+          data.plan
+            ? `Plan version ${data.plan.version} from Dr. ${data.plan.doctor.firstName} ${data.plan.doctor.lastName} · approved ${moment(data.plan.approvedAt).format("DD MMM YYYY")}`
+            : "No approved plan yet"
+        }
+      >
+        {data.plan &&
+          data.plan.tasks.map((t) => (
+            <div key={t.text} className="sh-hbar">
+              <b style={{ fontSize: 14 }}>{t.text}</b>
+              <div className="sh-track sh-plain">
+                <i style={{ width: `${Math.round((t.lastSevenDays / 7) * 100)}%` }}></i>
+              </div>
+              <span style={{ color: "var(--sh-muted)", fontSize: 13.5 }}>
+                {t.lastSevenDays} of the last 7 days · {t.sinceApproved} of {t.daysSinceApproved} since the plan
+              </span>
+            </div>
+          ))}
+      </Card>
     </Layout>
   );
 };

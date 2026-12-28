@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Button, Input, Radio } from "antd";
+import { Button, Input } from "antd";
+import { Card, MoodFace } from "../theme/Blocks";
 import toast from "react-hot-toast";
 import CrisisBanner from "./CrisisBanner";
 import { getCurrentCheckIn, submitCheckIn } from "../../api/care";
@@ -55,36 +56,54 @@ const WeeklyCheckIn = () => {
 
   if (!state.canCheckIn) {
     return (
-      <div className="card p-3 mb-3">
+      <Card className="sh-warm" icon="ri-emotion-line" tone="white" title="Weekly check-in" sub="Once a week">
         {highRisk && <CrisisBanner />}
-        <h4>Weekly check-in</h4>
-        <p className="mb-0">
-          {highRisk
-            ? "Thank you for telling us. Your doctor has been asked to check on you."
-            : "Thank you, you have checked in this week. See you next week."}
-        </p>
-      </div>
+        <div className="sh-who" style={{ fontWeight: 400 }}>
+          {state.checkIn?.mood && <MoodFace mood={state.checkIn.mood} size={34} />}
+          <span>
+            {highRisk
+              ? "Thank you for telling us. Your doctor has been asked to check on you."
+              : "Thank you, you have checked in this week. See you next week."}
+          </span>
+        </div>
+      </Card>
     );
   }
 
   return (
-    <div className="card p-3 mb-3">
-      <h4>Weekly check-in</h4>
-      <p className="mb-1"><b>How has your mood been this week?</b></p>
-      <Radio.Group value={mood} onChange={(e) => setMood(e.target.value)} className="mb-3">
+    <Card className="sh-warm" icon="ri-emotion-line" tone="white" title="Weekly check-in" sub="Takes less than a minute">
+      <p className="sh-q">How has your mood been this week?</p>
+      <div className="sh-moods" role="radiogroup" aria-label="Mood this week">
         {MOODS.map((m) => (
-          <Radio.Button key={m.value} value={m.value}>{m.label}</Radio.Button>
+          <button
+            key={m.value}
+            type="button"
+            role="radio"
+            aria-checked={mood === m.value}
+            className={`sh-mood ${mood === m.value ? "sh-on" : ""}`}
+            onClick={() => setMood(m.value)}
+          >
+            <MoodFace mood={m.value} />
+            {m.label.split(" · ")[1]}
+          </button>
         ))}
-      </Radio.Group>
+      </div>
 
-      <p className="mb-1">
-        <b>Over the last week, how often have you had thoughts that you would be better off dead, or of hurting yourself?</b>
-      </p>
-      <Radio.Group value={selfHarm} onChange={(e) => setSelfHarm(e.target.value)} className="mb-3 d-flex flex-column">
+      <p className="sh-q">Over the last week, how often have you had thoughts that you would be better off dead, or of hurting yourself?</p>
+      <div className="sh-opts" role="radiogroup" aria-label="Self-harm question">
         {SELF_HARM.map((s) => (
-          <Radio key={s.value} value={s.value}>{s.label}</Radio>
+          <button
+            key={s.value}
+            type="button"
+            role="radio"
+            aria-checked={selfHarm === s.value}
+            className={`sh-opt ${selfHarm === s.value ? "sh-on" : ""}`}
+            onClick={() => setSelfHarm(s.value)}
+          >
+            {s.label}
+          </button>
         ))}
-      </Radio.Group>
+      </div>
 
       <Input.TextArea
         placeholder="Anything you want your doctor to know? (optional)"
@@ -93,12 +112,12 @@ const WeeklyCheckIn = () => {
         rows={2}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        className="mb-3"
+        style={{ marginBottom: 18, borderRadius: 14 }}
       />
-      <Button type="primary" loading={sending} disabled={mood === null || selfHarm === null} onClick={handleSubmit}>
+      <Button type="primary" size="large" block loading={sending} disabled={mood === null || selfHarm === null} onClick={handleSubmit}>
         Send check-in
       </Button>
-    </div>
+    </Card>
   );
 };
 

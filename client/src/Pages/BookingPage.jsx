@@ -9,7 +9,9 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import toast from "react-hot-toast";
-import { DatePicker, TimePicker } from "antd";
+import { Button, DatePicker, TimePicker } from "antd";
+import { Card, PageHeader, Tag, initials } from "../components/theme/Blocks";
+import calendarPicture from "../Assets/photos/booking.jpg";
 import moment from "moment";
 import { getCurrentAssessment } from "../api/care";
 import AssessmentForm from "../components/care/AssessmentForm";
@@ -104,84 +106,115 @@ const BookingPage = () => {
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 
+  const doctorName = doctor?.firstName ? `${doctor.firstName} ${doctor.lastName}` : "";
+
   return (
     <Layout>
-      <div className="container mt-4">
-        <h1 className="text-center mb-5">Booking Page</h1>
-        {/* High risk: show the crisis line at once (spec rule A5) */}
-        {assessment?.highRisk && <CrisisBanner />}
-        {doctor && (
-          <div className="card w-100 mt-3">
-            <div className="card-body">
-              <h3 className="card-title text-center">
-                Dr. {doctor.firstName} {doctor.lastName}
-              </h3>
-              <p className="card-text">
-                <b>Fees:</b> <i>₹ {doctor.feePerConsultation}</i>
-              </p>
-              <p className="card-text">
-                <b>Experience:</b> <i>{doctor.experience} Years</i>
-              </p>
-              <p className="card-text">
-                <b>Timings:</b>{" "}
-                <i>
-                  {doctor.timings?.[0]} - {doctor.timings?.[1]}
-                </i>
-              </p>
-              <p className="card-text">
-                <b>Specialization:</b> <i>{doctor.specialization}</i>
-              </p>
-              <div className="d-flex flex-column">
-                <DatePicker
-                  aria-required={"true"}
-                  className="mb-2"
-                  format={"DD-MM-YYYY"}
-                  onChange={(value) => setDate(value.format("DD-MM-YYYY"))}
-                  disabledDate={(current) =>
-                    current && current < moment().startOf("day")
-                  }
-                />
-
-                <TimePicker
-                  aria-required={"true"}
-                  className="mb-2"
-                  format={"HH:mm"}
-                  onChange={(time) => setTime(time.format("HH:mm"))}
-                />
-                <button
-                  className="btn btn-primary"
-                  onClick={handleAvailability}
-                >
-                  Check Availability
-                </button>
-
-                {isAvailable && assessment && (
-                  <button
-                    className="btn btn-success mt-2"
-                    onClick={handleBooking}
-                  >
-                    Book Now
-                  </button>
-                )}
-                {isAvailable && assessment === null && (
-                  <p className="mt-2 text-muted">
-                    Please finish the short check-in below, then book.
-                  </p>
-                )}
-                {assessment && (
-                  <p className="mt-3 mb-0 text-muted">
-                    Check-in done on{" "}
-                    {moment(assessment.createdAt).format("DD-MM-YYYY")}. You
-                    can use it until{" "}
-                    {moment(assessment.validUntil).format("DD-MM-YYYY")}.
-                  </p>
-                )}
-              </div>
-            </div>
+      <PageHeader
+        title="Book a visit"
+        subtitle={doctorName ? `With Dr. ${doctorName} · ${doctor.specialization}` : "Loading the doctor…"}
+        actions={
+          <div className="sh-actions">
+            <Tag tone={assessment ? "ok" : "wait"} icon={assessment ? "ri-check-line" : "ri-questionnaire-line"}>
+              1 · Questions {assessment ? "done" : "to do"}
+            </Tag>
+            <Tag tone={isAvailable ? "ok" : "info"} icon={isAvailable ? "ri-check-line" : "ri-time-line"}>
+              2 · Time {isAvailable ? "free" : "to pick"}
+            </Tag>
           </div>
-        )}
-        {/* No check-in in the last 14 days: show the form (spec story 1) */}
-        {assessment === null && <AssessmentForm onSubmitted={setAssessment} />}
+        }
+      />
+      {/* High risk: show the crisis line at once (spec rule A5) */}
+      {assessment?.highRisk && <CrisisBanner />}
+
+      <div className="sh-grid2">
+        <div className="sh-col">
+          {doctorName && (
+            <Card>
+              <div className="sh-who">
+                <div className="sh-av-sq" style={{ background: "var(--sh-main)" }}>
+                  {initials(doctorName)}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 18, margin: 0 }}>Dr. {doctorName}</h3>
+                  <Tag tone="info">{doctor.specialization}</Tag>
+                </div>
+              </div>
+              <div className="sh-doc-meta" style={{ marginTop: 12 }}>
+                <span>
+                  <i className="ri-award-line"></i>
+                  {doctor.experience} years
+                </span>
+                <span>
+                  <i className="ri-time-line"></i>
+                  {doctor.timings?.[0]}–{doctor.timings?.[1]}
+                </span>
+                <span>
+                  <i className="ri-wallet-3-line"></i>${doctor.feePerConsultation}
+                </span>
+              </div>
+            </Card>
+          )}
+          {/* No check-in in the last 14 days: show the form (spec story 1) */}
+          {assessment === null && <AssessmentForm onSubmitted={setAssessment} />}
+          {assessment && (
+            <Card icon="ri-questionnaire-line" tone="teal" title="Your answers are ready" sub={`Answered ${moment(assessment.createdAt).format("DD-MM-YYYY")} · valid until ${moment(assessment.validUntil).format("DD-MM-YYYY")}`}>
+              <div className="sh-actions">
+                <Tag tone="grey">
+                  PHQ-9 {assessment.phq9Total} · {assessment.phq9Label}
+                </Tag>
+                <Tag tone="grey">
+                  GAD-7 {assessment.gad7Total} · {assessment.gad7Label}
+                </Tag>
+              </div>
+            </Card>
+          )}
+        </div>
+
+        <div className="sh-col">
+          <Card icon="ri-calendar-schedule-line" tone="gold" title="Pick a time" sub="Visits last 60 minutes">
+            <div className="sh-form2" style={{ gap: 12 }}>
+              <DatePicker
+                aria-required={"true"}
+                size="large"
+                format={"DD-MM-YYYY"}
+                onChange={(value) => {
+                  setDate(value ? value.format("DD-MM-YYYY") : undefined);
+                  setIsAvailable(false);
+                }}
+                disabledDate={(current) => current && current < moment().startOf("day")}
+              />
+              <TimePicker
+                aria-required={"true"}
+                size="large"
+                format={"HH:mm"}
+                onChange={(value) => {
+                  setTime(value ? value.format("HH:mm") : undefined);
+                  setIsAvailable(false);
+                }}
+              />
+            </div>
+            {isAvailable && (
+              <div className="sh-good" style={{ marginTop: 14 }}>
+                <i className="ri-checkbox-circle-fill" style={{ color: "var(--sh-teal)", fontSize: 18 }}></i>
+                <span>
+                  <b>This time is free.</b> {assessment ? "You can book it now." : "Please finish the questions, then book."}
+                </span>
+              </div>
+            )}
+            <div className="sh-actions" style={{ marginTop: 14 }}>
+              <Button size="large" onClick={handleAvailability} disabled={!date || !time}>
+                Check availability
+              </Button>
+              {isAvailable && assessment && (
+                <Button type="primary" size="large" onClick={handleBooking} style={{ flex: 1 }}>
+                  Book appointment
+                </Button>
+              )}
+            </div>
+          </Card>
+          <img src={calendarPicture} alt="" className="sh-photo" />
+        </div>
       </div>
     </Layout>
   );

@@ -9,8 +9,9 @@ import moment from "moment";
 
 // Chart colours (validated palette: blue and orange pass the colour-blind check).
 export const CHART = {
-  blue: "#257de0",
+  blue: "#5a58e8", // theme periwinkle
   orange: "#f47230",
+  gold: "#e0a21b", // sun gold, a little deeper so a thin line is easy to see
   ink: "#191919",
   muted: "#666666",
   grid: "#e7e7e7",
@@ -31,6 +32,17 @@ const TrendChart = ({ series, yMin = 0, yMax, yTicks, height = 220, valueLabel =
   const x = (at) => PAD.left + (t1 === t0 ? plotW / 2 : ((new Date(at).getTime() - t0) / (t1 - t0)) * plotW);
   const y = (v) => PAD.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
   const ticks = yTicks ?? [yMin, Math.round((yMin + yMax) / 2), yMax];
+
+  // Where each line's end label goes. Labels closer than 15px are pushed
+  // apart, so two lines that end close together stay readable.
+  const labelY = {};
+  series
+    .filter((s) => s.points.length)
+    .map((s) => ({ name: s.name, y: y(s.points[s.points.length - 1].value) + 4 }))
+    .sort((a, b) => a.y - b.y)
+    .forEach((l, i, list) => {
+      labelY[l.name] = i > 0 ? Math.max(l.y, labelY[list[i - 1].name] + 15) : l.y;
+    });
 
   return (
     <figure className="mb-2">
@@ -101,7 +113,7 @@ const TrendChart = ({ series, yMin = 0, yMax, yTicks, height = 220, valueLabel =
               ))}
               {/* Direct label at the last point, in text ink */}
               {last && (
-                <text x={x(last.at) + 10} y={y(last.value) + 4} fontSize="12" fill={CHART.ink}>
+                <text x={x(last.at) + 10} y={labelY[s.name]} fontSize="12" fill={CHART.ink}>
                   {s.name} {valueLabel(last.value)}
                 </text>
               )}

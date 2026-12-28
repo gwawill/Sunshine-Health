@@ -15,14 +15,18 @@ const LABEL_COLOURS = {
   Severe: "red",
 };
 
-const AssessmentBadge = ({ assessment }) => {
+// showDate: false hides the date. stacked: one label per line. Both for narrow tables.
+const AssessmentBadge = ({ assessment, showDate = true, stacked = false }) => {
   // Bookings made before check-ins existed have none.
   if (!assessment) {
     return <span className="text-muted">No check-in</span>;
   }
 
   return (
-    <div className="d-flex flex-wrap gap-1 align-items-center">
+    <div
+      className="d-flex flex-wrap gap-1"
+      style={stacked ? { flexDirection: "column", alignItems: "flex-start" } : { maxWidth: 300, alignItems: "center" }}
+    >
       {assessment.highRisk && (
         <Tooltip
           title={
@@ -46,9 +50,11 @@ const AssessmentBadge = ({ assessment }) => {
           GAD-7 {assessment.gad7Total} · {assessment.gad7Label}
         </Tag>
       </Tooltip>
-      <small className="text-muted">
-        {moment(assessment.createdAt).format("DD-MM-YYYY")}
-      </small>
+      {showDate && (
+        <small className="text-muted">
+          {moment(assessment.createdAt).format("DD-MM-YYYY")}
+        </small>
+      )}
     </div>
   );
 };

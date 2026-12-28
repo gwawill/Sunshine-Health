@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { Button, Input, Radio, Select, Tag } from "antd";
+import { Button, Input, Segmented, Select, Tag } from "antd";
+import { Card } from "../theme/Blocks";
 import moment from "moment";
 import toast from "react-hot-toast";
 import { getAllApprovedDoctors } from "../../api/api";
@@ -60,8 +61,7 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
   };
 
   return (
-    <div className="card p-3 mb-3">
-      <h4>Next visit</h4>
+    <Card icon="ri-calendar-check-line" tone="gold" title="Next visit" sub="Book a follow-up with you, or refer to another doctor">
       {nextVisits.length > 0 && (
         <ul className="mb-2">
           {nextVisits.map((v) => (
@@ -73,10 +73,15 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
         <p className="text-muted mb-0">The next visit is booked.</p>
       ) : (
         <>
-          <Radio.Group value={kind} onChange={(e) => setKind(e.target.value)} className="mb-3">
-            <Radio.Button value="follow-up">Follow-up with me</Radio.Button>
-            <Radio.Button value="referral">Refer to another doctor</Radio.Button>
-          </Radio.Group>
+          <Segmented
+            value={kind}
+            onChange={setKind}
+            options={[
+              { label: "Follow-up with me", value: "follow-up" },
+              { label: "Refer to another doctor", value: "referral" },
+            ]}
+            style={{ marginBottom: 14, borderRadius: 999, padding: 4 }}
+          />
 
           {kind === "referral" && (
             <div className="d-flex flex-wrap gap-2 mb-3">
@@ -102,20 +107,20 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
           )}
 
           <div className="d-flex flex-wrap gap-2 mb-3">
-            <Input type="date" style={{ maxWidth: 180 }} value={date} min={moment().format("YYYY-MM-DD")} onChange={(e) => setDate(e.target.value)} />
-            <Input type="time" style={{ maxWidth: 130 }} value={time} onChange={(e) => setTime(e.target.value)} />
+            <Input type="date" size="large" style={{ maxWidth: 190 }} value={date} min={moment().format("YYYY-MM-DD")} onChange={(e) => setDate(e.target.value)} />
+            <Input type="time" size="large" style={{ maxWidth: 140 }} value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
-          <p className="text-muted">
+          <p style={{ color: "var(--sh-muted)" }}>
             {kind === "follow-up"
               ? "The visit is booked as approved, and the patient is told."
               : "The patient confirms first. Then the new doctor sees the request."}
           </p>
-          <Button type="primary" loading={sending} disabled={!date || !time || (kind === "referral" && !doctorId)} onClick={handleBook}>
+          <Button type="primary" size="large" loading={sending} disabled={!date || !time || (kind === "referral" && !doctorId)} onClick={handleBook}>
             {kind === "follow-up" ? "Book follow-up" : "Make referral"}
           </Button>
         </>
       )}
-    </div>
+    </Card>
   );
 };
 

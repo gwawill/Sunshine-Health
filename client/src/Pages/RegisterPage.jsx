@@ -2,7 +2,8 @@ import React from "react";
 import { Form, Input, Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import SunLogo from "../components/theme/SunLogo";
-import SunriseScene from "../components/theme/SunriseScene";
+import SunPanel from "../components/theme/SunPanel";
+import registerPhoto from "../Assets/photos/register.jpg";
 import { registerUser } from "../api/api";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
@@ -34,98 +35,55 @@ const RegisterPage = () => {
   };
 
   return (
-    <>
-      <div className="container-fluid">
-        <div className="row">
-          <div className="col-md-6 order-md-2 p-0 sh-auth-scene">
-            <SunriseScene id="register" focus="sun" />
-            <div className="sh-auth-words">
-              <h2>Start feeling lighter</h2>
-              <p>Care from your doctor, a plan made for you, and a gentle check-in each week.</p>
-            </div>
-          </div>
-          <div className="col-md-6 order-md-1 d-flex align-items-center">
-            <div className="container mt-5">
-              <Form
-                name="register-form"
-                onFinish={onFinish}
-                layout="vertical"
-                className="register-form"
-              >
-                <h2 className="text-center fw-medium display-5 mb-3 montserrat">
-                  Register Form
-                </h2>
-                <div className="d-flex mx-auto justify-content-center mb-4">
-                  <SunLogo size={40} />
-                </div>
-                <Form.Item
-                  label="Name"
-                  name="name"
-                  rules={[
-                    {
-                      required: true,
-                      message: "Please input your name!",
-                    },
-                  ]}
-                >
-                  <Input />
-                </Form.Item>
-
-                <Form.Item
-                  label="Email"
-                  name="email"
-                  rules={[
-                    {
-                      type: "email",
-                      message: "Please enter a valid email!",
-                    },
-                    {
-                      required: true,
-                      message: "Please input your email!",
-                    },
-                  ]}
-                >
-                  <Input />
-                </Form.Item>
-
-                <Form.Item
-                  label="Password"
-                  name="password"
-                  rules={[
-                    {
-                      required: true,
-                      message: "Please input your password!",
-                    },
-                    {
-                      validator: validatePassword,
-                    },
-                  ]}
-                >
-                  <Input.Password />
-                </Form.Item>
-
-                <Form.Item>
-                  <Button
-                    className="w-100 btn-primary"
-                    type="primary"
-                    htmlType="submit"
-                  >
-                    Register
-                  </Button>
-                </Form.Item>
-              </Form>
-
-              <div className="text-center mt-3 mb-2">
-                Already registered?{" "}
-                <Link to="/login" className="text-success fw-medium">
-                  Login Here
-                </Link>
-              </div>
-            </div>
-          </div>
+    <div className="sh-auth">
+      <div className="sh-auth-card">
+        <div className="sh-auth-form">
+          <SunLogo size={30} />
+          <h1>Create your account</h1>
+          <p>It takes a minute. Your health answers are kept private.</p>
+          <Form name="register-form" onFinish={onFinish} layout="vertical" requiredMark={false}>
+            <Form.Item label="Name" name="name" rules={[{ required: true, message: "Please input your name!" }]}>
+              <Input size="large" placeholder="Your name" />
+            </Form.Item>
+            <Form.Item
+              label="Email"
+              name="email"
+              rules={[
+                { type: "email", message: "Please enter a valid email!" },
+                { required: true, message: "Please input your email!" },
+              ]}
+            >
+              <Input size="large" placeholder="you@example.com" />
+            </Form.Item>
+            <Form.Item
+              label="Password"
+              name="password"
+              rules={[{ required: true, message: "Please input your password!" }, { validator: validatePassword }]}
+            >
+              <Input.Password size="large" placeholder="At least 8 characters, a letter and a number" />
+            </Form.Item>
+            <Form.Item>
+              <Button type="primary" htmlType="submit" size="large" block>
+                Create account
+              </Button>
+            </Form.Item>
+          </Form>
+          <p className="text-center" style={{ color: "var(--sh-muted)", margin: 0 }}>
+            Already have an account?{" "}
+            <Link to="/login" className="fw-bold">
+              Log in
+            </Link>
+          </p>
         </div>
+        <SunPanel
+          id="register"
+          title="Start feeling lighter"
+          text="Book a doctor, talk in a private chat, and follow a plan made for you."
+          photo={registerPhoto}
+          sun={{ top: 250, right: 30 }}
+        />
       </div>
-    </>
+    </div>
   );
 };
 

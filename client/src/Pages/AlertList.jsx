@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { useDispatch } from "react-redux";
-import { Alert, Button, Popconfirm, Table, Tag } from "antd";
+import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { Alert, Button, Popconfirm, Table } from "antd";
+import { Avatar, Hero, Tag } from "../components/theme/Blocks";
+import alertsPicture from "../Assets/photos/alerts.jpg";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../components/Layout";
@@ -12,15 +14,17 @@ import { getAlerts, acknowledgeAlert } from "../api/care";
 // An alert stays open until someone clicks "Acknowledge".
 
 const TYPE = {
-  "high-risk": { color: "red", text: "High risk" },
-  "review-overdue": { color: "orange", text: "Review is late" },
-  disengaged: { color: "gold", text: "Patient stopped engaging" },
-  "analysis-failed": { color: "orange", text: "AI summary failed" },
+  "high-risk": ["high", "High risk", "ri-error-warning-line"],
+  "review-overdue": ["med", "Review is late", "ri-time-line"],
+  disengaged: ["wait", "Patient stopped engaging", "ri-user-unfollow-line"],
+  "analysis-failed": ["med", "AI summary failed", "ri-error-warning-line"],
 };
 const SOURCE = { session: "After a chat", checkin: "Weekly check-in", system: "System" };
 
 const AlertList = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { user } = useSelector((state) => state.user);
   const [rows, setRows] = useState([]);
 
   const load = async () => {
@@ -52,29 +56,48 @@ const AlertList = () => {
   };
 
   const columns = [
-    { title: "Alert", dataIndex: "type", render: (t) => <Tag color={TYPE[t]?.color}>{TYPE[t]?.text ?? t}</Tag> },
-    { title: "Patient", dataIndex: "patient", render: (p) => p?.name },
+    {
+      title: "Alert",
+      dataIndex: "type",
+      render: (t) => (
+        <Tag tone={TYPE[t]?.[0] ?? "grey"} icon={TYPE[t]?.[2]}>
+          {TYPE[t]?.[1] ?? t}
+        </Tag>
+      ),
+    },
+    {
+      title: "Patient",
+      dataIndex: "patient",
+      render: (p) => (
+        <div className="sh-who">
+          <Avatar name={p?.name} />
+          {p?.name}
+        </div>
+      ),
+    },
     { title: "From", dataIndex: "source", render: (s) => SOURCE[s] ?? s },
-    { title: "Since", dataIndex: "createdAt", render: (d) => moment(d).format("DD-MM-YYYY HH:mm") },
+    { title: "Since", dataIndex: "createdAt", render: (d) => <span style={{ whiteSpace: "nowrap" }}>{moment(d).format("DD MMM · HH:mm")}</span> },
     {
       title: "Status",
       dataIndex: "status",
       render: (s, r) =>
         s === "open" ? (
-          <Tag color="red">Open{r.stage === "admin" ? " · passed to admin" : ""}</Tag>
+          <Tag tone="high">Open{r.stage === "admin" ? " · passed to admin" : ""}</Tag>
         ) : (
-          <span className="text-muted">Acknowledged {moment(r.acknowledgedAt).format("DD-MM HH:mm")}</span>
+          <Tag tone="ok" icon="ri-check-line">
+            Acknowledged {moment(r.acknowledgedAt).format("DD MMM HH:mm")}
+          </Tag>
         ),
     },
     {
       title: "",
       dataIndex: "id",
       render: (id, r) => (
-        <div className="d-flex gap-2">
+        <div className="sh-actions" style={{ gap: 6, flexWrap: "nowrap" }}>
           {r.detailPath && (
-            <Link className="btn btn-outline-primary btn-sm" to={r.detailPath}>
+            <Button size="small" onClick={() => navigate(r.detailPath)}>
               Open the review
-            </Link>
+            </Button>
           )}
           {r.status === "open" && (
             <Popconfirm
@@ -83,7 +106,9 @@ const AlertList = () => {
               cancelText="Cancel"
               onConfirm={() => handleAcknowledge(id)}
             >
-              <Button danger size="small">Acknowledge</Button>
+              <Button type="primary" size="small">
+                Acknowledge
+              </Button>
             </Popconfirm>
           )}
         </div>
@@ -95,21 +120,33 @@ const AlertList = () => {
 
   return (
     <Layout>
-      <div className="table-responsive">
-        <h1 className="m-4 text-center">Alerts</h1>
-        {openCount > 0 ? (
-          <Alert
-            className="mb-3"
-            type="error"
-            showIcon
-            message={`${openCount} open alert${openCount > 1 ? "s" : ""}. Please look at ${openCount > 1 ? "them" : "it"} now.`}
-            description="Approving the review of that chat also acknowledges its alert."
-          />
-        ) : (
-          <p className="text-center text-muted">No open alerts.</p>
-        )}
-        <Table columns={columns} dataSource={rows} rowKey={(r) => r.id} scroll={{ x: "max-content" }} />
-      </div>
+      <Hero
+        kicker="Safety first"
+        kickerIcon="ri-alarm-warning-line"
+        title="Alerts"
+        text={
+          user?.isAdmin
+            ? "Alerts a doctor did not acknowledge in time come here. Please check each one."
+            : "High-risk answers come here first. Please acknowledge within 15 minutes, or it is sent again. After 30 minutes the admin is told."
+        }
+        image={alertsPicture}
+      />
+      {openCount > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          message={`${openCount} open alert${openCount > 1 ? "s" : ""}. Please look at ${openCount > 1 ? "them" : "it"} now.`}
+          description="Approving the review of that chat also acknowledges its alert."
+        />
+      ) : (
+        <div className="sh-good">
+          <i className="ri-checkbox-circle-fill" style={{ color: "var(--sh-teal)", fontSize: 18 }}></i>
+          <span>
+            <b>No open alerts.</b> All clear for now.
+          </span>
+        </div>
+      )}
+      {rows.length > 0 && <Table className="sh-table" columns={columns} dataSource={rows} rowKey={(r) => r.id} scroll={{ x: "max-content" }} />}
     </Layout>
   );
 };

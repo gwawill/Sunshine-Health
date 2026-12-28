@@ -4,7 +4,10 @@ import { getUserAppointments } from "../api/api";
 import { useDispatch } from "react-redux";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import moment from "moment";
-import { Button, Popconfirm, Table, Tag } from "antd";
+import { Button, Popconfirm, Table } from "antd";
+import { Avatar, Empty, PageHeader, StatusTag, Tag } from "../components/theme/Blocks";
+import appointmentsPicture from "../Assets/photos/appointments.jpg";
+import emptyPicture from "../Assets/photos/empty.jpg";
 import toast from "react-hot-toast";
 import ChatLink from "../components/care/ChatLink";
 import BookingQuestions from "../components/care/BookingQuestions";
@@ -46,23 +49,17 @@ const Appointments = () => {
   //Create antd table
   const columns = [
     {
-      title: "Doctor Name",
+      title: "Doctor",
       dataIndex: "name",
       render: (text, record) => (
-        <span>
-          {record.doctorInfo.firstName} {record.doctorInfo.lastName}
-        </span>
+        <div className="sh-who">
+          <Avatar name={`${record.doctorInfo.firstName} ${record.doctorInfo.lastName}`} />
+          <span>
+            Dr. {record.doctorInfo.firstName} {record.doctorInfo.lastName}
+            <small>{record.doctorInfo.specialization || record.doctorInfo.department}</small>
+          </span>
+        </div>
       ),
-    },
-    {
-      title: "Department",
-      dataIndex: "department",
-      render: (text, record) => <span>{record.doctorInfo.department}</span>,
-    },
-    {
-      title: "Experience",
-      dataIndex: "experience",
-      render: (text, record) => <span>{record.doctorInfo.experience}</span>,
     },
     {
       title: "Phone",
@@ -70,12 +67,11 @@ const Appointments = () => {
       render: (text, record) => <span>{record.doctorInfo.phoneNumber}</span>,
     },
     {
-      title: "Date & Time",
+      title: "Date and time",
       dataIndex: "date",
       render: (text, record) => (
-        <span>
-          {moment(record.date).format("DD-MM-YYYY")} &nbsp;
-          {moment(record.time).format("HH:mm")}
+        <span style={{ whiteSpace: "nowrap" }}>
+          {moment(record.date).format("DD MMM YYYY")} · {moment(record.time).format("HH:mm")}
         </span>
       ),
     },
@@ -83,15 +79,15 @@ const Appointments = () => {
       title: "Status",
       dataIndex: "status",
       render: (text, record) => (
-        <span>
-          {text}
-          {record.followUpOfId && <Tag className="ms-2" color="green">Follow-up</Tag>}
-          {record.referredFromId && <Tag className="ms-2" color="purple">Referral</Tag>}
-        </span>
+        <div className="sh-actions" style={{ gap: 6 }}>
+          <StatusTag status={text} />
+          {record.followUpOfId && <Tag tone="info">Follow-up</Tag>}
+          {record.referredFromId && <Tag tone="info">Referral</Tag>}
+        </div>
       ),
     },
     {
-      title: "Actions",
+      title: "Before your visit",
       dataIndex: "actions",
       render: (text, record) => (
         <div className="d-flex flex-column gap-1 align-items-start">
@@ -106,6 +102,9 @@ const Appointments = () => {
             </Popconfirm>
           )}
           {record.needsQuestions && <BookingQuestions booking={record} onDone={fetchUserAppointments} />}
+          {!(record.referralConfirmed === false && record.status === "pending") && !record.needsQuestions && (
+            <span style={{ color: "var(--sh-muted)" }}>—</span>
+          )}
         </div>
       ),
     },
@@ -118,16 +117,20 @@ const Appointments = () => {
 
   return (
     <Layout>
-      <div className="table-responsive">
-        <h1 className="m-4 text-center">Appointments List</h1>
+      <PageHeader title="My appointments" subtitle="Your visits, past and upcoming." image={appointmentsPicture} />
+      {appointments.length > 0 ? (
         <Table
-          className="mt-3"
+          className="sh-table"
           columns={columns}
           dataSource={appointments}
           rowKey={(record) => record._id}
           scroll={{ x: "max-content" }}
         />
-      </div>
+      ) : (
+        <div className="sh-card">
+          <Empty image={emptyPicture} title="No appointments yet" text="Book a visit with a doctor from the home page." />
+        </div>
+      )}
     </Layout>
   );
 };

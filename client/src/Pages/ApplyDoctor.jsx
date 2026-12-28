@@ -6,6 +6,8 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import { applyDoctorAccount } from "../api/api";
+import { Hero } from "../components/theme/Blocks";
+import applyPicture from "../Assets/photos/apply-doctor.jpg";
 
 const ApplyDoctor = () => {
   const dispatch = useDispatch();
@@ -33,12 +35,10 @@ const ApplyDoctor = () => {
   return (
     <>
       <Layout>
-        <h1 className="mb-1 montserrat d-flex justify-content-center">
-          Apply For Doctor
-        </h1>
-        <hr />
+        <Hero kicker="Join the team" kickerIcon="ri-hospital-line" title="Apply as a doctor" text="An admin checks your application. You'll get a notification when it's approved." image={applyPicture} />
         <Form name="doctor-form" layout="vertical" onFinish={onFinish}>
-          <h3 className="mb-2 text-secondary">Personal Information:</h3>
+          <div className="sh-card" style={{ marginTop: 18 }}>
+<div className="sh-card-h"><div className="sh-ico sh-i-main"><i className="ri-user-line"></i></div><h3>Personal information</h3></div>
           <Row gutter={10}>
             <Col span={8} xs={24} sm={24} lg={8}>
               <Form.Item
@@ -133,9 +133,9 @@ const ApplyDoctor = () => {
               </Form.Item>
             </Col>
           </Row>
-          <hr />
-
-          <h3 className="mb-1 text-secondary">Professional Information:</h3>
+</div>
+<div className="sh-card" style={{ marginTop: 18 }}>
+<div className="sh-card-h"><div className="sh-ico sh-i-teal"><i className="ri-stethoscope-line"></i></div><h3>Professional information</h3></div>
           <Row gutter={10}>
             <Col span={8} xs={24} sm={24} lg={8}>
               <Form.Item
@@ -193,24 +193,24 @@ const ApplyDoctor = () => {
 
             <Col span={8} xs={24} sm={24} lg={8}>
               <Form.Item
-                label="Fee Per Consultation (INR)"
+                label="Fee Per Consultation (USD)"
                 name="feePerConsultation"
                 rules={[
                   {
                     required: true,
-                    message: "Please enter your experience in years!",
+                    message: "Please enter your fee per consultation!",
                   },
                   {
                     type: "number",
                     min: 0,
                     max: 100000,
-                    message: "Fees cannot exceed 1,00,000 rupees!",
+                    message: "Fees cannot exceed $100,000!",
                   },
                 ]}
               >
                 <InputNumber
                   style={{ width: "100%" }}
-                  prefix="₹"
+                  prefix="$"
                   placeholder="Enter fee per consultation"
                 />
               </Form.Item>
@@ -231,15 +231,15 @@ const ApplyDoctor = () => {
               </Form.Item>
             </Col>
           </Row>
-
-          <div className="d-flex justify-content-end">
+<div className="d-flex justify-content-end">
             <Form.Item>
-              <Button type="primary" htmlType="submit">
-                Apply Doctor
-              </Button>
+              <Button type="primary" htmlType="submit" size="large">
+Send application
+</Button>
             </Form.Item>
-          </div>
-        </Form>
+</div>
+</div>
+</Form>
       </Layout>
     </>
   );

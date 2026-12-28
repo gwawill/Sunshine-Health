@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from "react";
 import Layout from "../components/Layout";
 import { useDispatch } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import { getUserInfo } from "../api/api";
-import { Card, Descriptions, List } from "antd";
+import { Button } from "antd";
+import { Avatar, Card, PageHeader, Tag } from "../components/theme/Blocks";
+import profilePicture from "../Assets/photos/profile.jpg";
 
+// The user's own details (read only, as before) and their notifications.
 const UserProfile = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
 
   const fetchUserInfo = async () => {
@@ -27,40 +32,52 @@ const UserProfile = () => {
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 
+  const role = user?.isAdmin ? "Admin" : user?.isDoctor ? "Doctor" : "Patient";
+
   return (
     <Layout>
+      <PageHeader title="My profile" subtitle="Your account details." />
       {user && (
-        <Card>
-          <Descriptions title="User Info">
-            <Descriptions.Item label="Name">{user.name}</Descriptions.Item>
-            <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
-          </Descriptions>
-          <Card title="Notifications" className="mt-3 mb-3">
-            <List
-              className="mb-3"
-              header={<div>Seen Notifications</div>}
-              bordered
-              dataSource={user.seenNotifications}
-              renderItem={(item) => (
-                <List.Item>
-                  <strong className="text-capitalize">{item.type}:</strong>{" "}
-                  {item.message}
-                </List.Item>
-              )}
-            />
-            <List
-              header={<div>Unseen Notifications</div>}
-              bordered
-              dataSource={user.unSeenNotifications}
-              renderItem={(item) => (
-                <List.Item>
-                  <strong className="text-capitalize">{item.type}:</strong>{" "}
-                  {item.message}
-                </List.Item>
-              )}
-            />
+        <div className="sh-grid2">
+          <div className="sh-col">
+            <Card>
+              <div className="sh-who" style={{ marginBottom: 18 }}>
+                <Avatar name={user.name} size={58} />
+                <div>
+                  <h3 style={{ fontSize: 20, margin: 0 }}>{user.name}</h3>
+                  <Tag tone="info">{role}</Tag>
+                </div>
+              </div>
+              <ul className="sh-list">
+                <li>
+                  <i className="ri-user-3-line" style={{ color: "var(--sh-main)" }}></i>
+                  <span>
+                    <b>Name</b>
+                    <br />
+                    {user.name}
+                  </span>
+                </li>
+                <li>
+                  <i className="ri-mail-line" style={{ color: "var(--sh-main)" }}></i>
+                  <span>
+                    <b>Email</b>
+                    <br />
+                    {user.email}
+                  </span>
+                </li>
+              </ul>
+            </Card>
+            <Card icon="ri-notification-3-line" tone="gold" title="Notifications" sub={`${user.unSeenNotifications.length} unread · ${user.seenNotifications.length} read`}>
+              <Button onClick={() => navigate("/notifications")}>Open notifications</Button>
+            </Card>
+          </div>
+          <Card>
+            <img src={profilePicture} alt="" className="sh-photo" />
+            <p style={{ color: "var(--sh-muted)", textAlign: "center", margin: "12px 0 0" }}>
+              Your health answers and chat messages are stored encrypted.
+            </p>
           </Card>
-        </Card>
+        </div>
       )}
     </Layout>
   );

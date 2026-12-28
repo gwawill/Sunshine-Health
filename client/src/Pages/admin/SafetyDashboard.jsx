@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Button, InputNumber, Popconfirm, Table, Tabs, Tag } from "antd";
+import { Button, InputNumber, Popconfirm, Table, Tabs, Tag as AntTag } from "antd";
+import { Card, PageHeader, Stat, Tag } from "../../components/theme/Blocks";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../../components/Layout";
@@ -52,61 +53,80 @@ const Overview = () => {
   };
 
   const statColumns = [
-    { title: "AI risk level", dataIndex: "level", render: (l) => <Tag color={{ low: "green", medium: "gold", high: "red" }[l]}>{l}</Tag> },
+    { title: "AI risk level", dataIndex: "level", render: (l) => <AntTag color={{ low: "green", medium: "gold", high: "red" }[l]}>{l}</AntTag> },
     { title: "Marked right", dataIndex: "right", render: (v, r) => `${v} (${percent(v, r.total)})` },
     { title: "Marked wrong", dataIndex: "wrong", render: (v, r) => `${v} (${percent(v, r.total)})` },
     { title: "Reviews", dataIndex: "total" },
   ];
 
+  const totalRight = stats.reduce((n, s) => n + s.right, 0);
+  const totalAll = stats.reduce((n, s) => n + s.total, 0);
+
   return (
-    <>
-      <div className="card p-3 mb-3">
-        <h4>Was the AI's risk level right?</h4>
-        <p className="text-muted">From the doctors' marks when they review a chat summary.</p>
-        <Table columns={statColumns} dataSource={stats} rowKey="level" pagination={false} size="small" />
+    <div className="sh-col">
+      <div className="sh-stats">
+        <Stat icon="ri-checkbox-circle-line" tone="teal" value={percent(totalRight, totalAll)} label="Risk levels marked right" />
+        <Stat icon="ri-file-list-3-line" value={totalAll} label="Reviews with a right/wrong mark" />
+        {settings && <Stat icon="ri-equalizer-line" tone="gold" value={settings.riskThreshold} label="High risk from (score of 100)" />}
       </div>
+      <div className="sh-grid2">
+        <Card icon="ri-bar-chart-horizontal-line" title="Was the AI's risk level right?" sub="From the doctors' marks · teal = right, red = wrong">
+          {stats.map((s) => (
+            <div key={s.level} className="sh-hbar" style={{ gridTemplateColumns: "80px minmax(0, 1fr) max-content" }}>
+              <b style={{ textTransform: "capitalize" }}>{s.level}</b>
+              <div className="sh-track" style={s.total ? undefined : { background: "var(--sh-lavender)" }}>
+                <i style={{ width: s.total ? `${Math.round((s.right / s.total) * 100)}%` : 0 }}></i>
+              </div>
+              <span style={{ color: "var(--sh-muted)", fontSize: 13.5 }}>
+                {s.right} right · {s.wrong} wrong
+              </span>
+            </div>
+          ))}
+          <details style={{ marginTop: 10 }}>
+            <summary style={{ cursor: "pointer", color: "var(--sh-main)", fontWeight: 700 }}>Show as a table</summary>
+            <Table style={{ marginTop: 8 }} columns={statColumns} dataSource={stats} rowKey="level" pagination={false} size="small" />
+          </details>
+        </Card>
 
-      {settings && (
-        <div className="card p-3 mb-3">
-          <h4>Risk settings</h4>
-          <p className="text-muted">
-            The AI gives a risk score from 0 to 100. The score sets the level. Last changed {fmt(settings.updatedAt)}.
-          </p>
-          <div className="d-flex flex-wrap gap-4 mb-3">
-            <label>
-              <div className="fw-bold">High risk from</div>
-              <InputNumber min={1} max={100} value={threshold} onChange={setThreshold} />
-            </label>
-            <label>
-              <div className="fw-bold">Medium risk from</div>
-              <InputNumber min={0} max={99} value={mediumFrom} onChange={setMediumFrom} />
-            </label>
-          </div>
-          <Popconfirm
-            title="Save the new risk settings?"
-            description="The next AI summary uses them. This is written to the audit log."
-            okText="Save"
-            onConfirm={handleSave}
-          >
-            <Button type="primary" disabled={threshold === settings.riskThreshold && mediumFrom === settings.mediumFrom}>
-              Save
-            </Button>
-          </Popconfirm>
+        {settings && (
+          <Card icon="ri-equalizer-line" tone="gold" title="Risk settings" sub={`The AI gives a score from 0 to 100. Last changed ${fmt(settings.updatedAt)}.`}>
+            <div className="sh-form2" style={{ gap: 12 }}>
+              <label>
+                <div className="fw-bold">High risk from</div>
+                <InputNumber size="large" style={{ width: "100%" }} min={1} max={100} value={threshold} onChange={setThreshold} />
+              </label>
+              <label>
+                <div className="fw-bold">Medium risk from</div>
+                <InputNumber size="large" style={{ width: "100%" }} min={0} max={99} value={mediumFrom} onChange={setMediumFrom} />
+              </label>
+            </div>
+            <Popconfirm
+              title="Save the new risk settings?"
+              description="The next AI summary uses them. This is written to the audit log."
+              okText="Save"
+              onConfirm={handleSave}
+            >
+              <Button type="primary" style={{ marginTop: 14 }} disabled={threshold === settings.riskThreshold && mediumFrom === settings.mediumFrom}>
+                Save
+              </Button>
+            </Popconfirm>
 
-          <h5 className="mt-4">
-            Fixed safety rules <Tag>locked</Tag>
-          </h5>
-          <p className="text-muted mb-1">These are always high risk. Nobody can change them, not even an admin.</p>
-          <ul className="mb-0">
+            <p className="sh-q" style={{ marginTop: 18 }}>
+              Fixed safety rules <Tag tone="grey" icon="ri-lock-2-line">locked</Tag>
+            </p>
+            <p style={{ color: "var(--sh-muted)", margin: "4px 0 0" }}>These are always high risk. Nobody can change them, not even an admin.</p>
             {settings.lockedRules.map((r) => (
-              <li key={r.rule}>
-                🔒 {r.rule}: <b>{r.value}</b>
-              </li>
+              <div key={r.rule} className="sh-lock">
+                <i className="ri-lock-2-line"></i>
+                <span>
+                  {r.rule}: <b>{r.value}</b>
+                </span>
+              </div>
             ))}
-          </ul>
-        </div>
-      )}
-    </>
+          </Card>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -135,10 +155,10 @@ const OpenAlerts = () => {
   };
 
   const columns = [
-    { title: "Alert", dataIndex: "type", render: (t) => <Tag color={TYPE[t]?.color}>{TYPE[t]?.text ?? t}</Tag> },
+    { title: "Alert", dataIndex: "type", render: (t) => <AntTag color={TYPE[t]?.color}>{TYPE[t]?.text ?? t}</AntTag> },
     { title: "Patient", dataIndex: "patient", render: (p) => p?.name },
     { title: "Doctor", dataIndex: "doctor", render: doctorName },
-    { title: "With", dataIndex: "stage", render: (s) => (s === "admin" ? <Tag color="red">admins</Tag> : "the doctor") },
+    { title: "With", dataIndex: "stage", render: (s) => (s === "admin" ? <AntTag color="red">admins</AntTag> : "the doctor") },
     { title: "Since", dataIndex: "createdAt", render: fmt },
     {
       title: "",
@@ -150,7 +170,7 @@ const OpenAlerts = () => {
       ),
     },
   ];
-  return <Table columns={columns} dataSource={rows} rowKey="id" scroll={{ x: "max-content" }} locale={{ emptyText: "No open alerts." }} />;
+  return <Table className="sh-table" columns={columns} dataSource={rows} rowKey="id" scroll={{ x: "max-content" }} locale={{ emptyText: "No open alerts." }} />;
 };
 
 // ---- reviews more than 24 hours late ----
@@ -167,7 +187,7 @@ const Overdue = () => {
     { title: "Late by", dataIndex: "reviewDueAt", render: (t) => moment(t).fromNow(true) },
     { title: "AI risk", dataIndex: "riskLevel", render: (l, r) => (r.status === "failed" ? "AI failed" : l) },
   ];
-  return <Table columns={columns} dataSource={rows} rowKey="id" locale={{ emptyText: "No late reviews." }} />;
+  return <Table className="sh-table" columns={columns} dataSource={rows} rowKey="id" locale={{ emptyText: "No late reviews." }} />;
 };
 
 // ---- the audit log ----
@@ -191,11 +211,12 @@ const AuditLog = () => {
     { title: "When", dataIndex: "at", render: fmt },
     { title: "Who", dataIndex: "actorRole", render: (role, r) => (r.actorName ? `${r.actorName} (${role})` : role) },
     { title: "Action", dataIndex: "action", render: (a) => <code>{a}</code> },
-    { title: "Outcome", dataIndex: "outcome", render: (o) => <Tag color={o === "ok" ? "green" : "red"}>{o}</Tag> },
+    { title: "Outcome", dataIndex: "outcome", render: (o) => <AntTag color={o === "ok" ? "green" : "red"}>{o}</AntTag> },
     { title: "Details", dataIndex: "id", render: (id, r) => [r.targetType, r.model, r.redactions !== null ? `${r.redactions} PHI removed` : null, r.durationMs !== null ? `${r.durationMs} ms` : null].filter(Boolean).join(" · ") },
   ];
   return (
     <Table
+      className="sh-table"
       columns={columns}
       dataSource={rows}
       rowKey="id"
@@ -208,18 +229,17 @@ const AuditLog = () => {
 
 const SafetyDashboard = () => (
   <Layout>
-    <div className="container-fluid mt-3">
-      <h1 className="text-center mb-3">Safety dashboard</h1>
-      <Tabs
-        destroyInactiveTabPane
-        items={[
-          { key: "overview", label: "Overview", children: <Overview /> },
-          { key: "alerts", label: "Open alerts", children: <OpenAlerts /> },
-          { key: "overdue", label: "Late reviews", children: <Overdue /> },
-          { key: "audit", label: "Audit log", children: <AuditLog /> },
-        ]}
-      />
-    </div>
+    <PageHeader title="Safety dashboard" subtitle="How well the AI's risk levels match the doctors' judgement, open alerts, late reviews and the audit log." />
+    <Tabs
+      className="sh-tabs"
+      destroyInactiveTabPane
+      items={[
+        { key: "overview", label: "Overview", children: <Overview /> },
+        { key: "alerts", label: "Open alerts", children: <OpenAlerts /> },
+        { key: "overdue", label: "Late reviews", children: <Overdue /> },
+        { key: "audit", label: "Audit log", children: <AuditLog /> },
+      ]}
+    />
   </Layout>
 );
 

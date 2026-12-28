@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import "./theme/theme.css";
+import "./theme/design.css";
 import App from "./App";
 import { ConfigProvider } from "antd";
 import { antdTheme } from "./theme/theme";
