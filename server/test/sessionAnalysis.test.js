@@ -118,7 +118,9 @@ test("no PHI reaches the AI", async () => {
   for (const phi of ["Lucia", "Fernwood", "lucia.f@example.com", "Bellweather", "Omar"]) {
     assert.ok(!sent.includes(phi), `PHI sent to the AI: ${phi}`);
   }
-  assert.ok(sent.includes("[PATIENT]") && sent.includes("[DOCTOR]") && sent.includes("[EMAIL]"));
+  assert.match(sent, /\[PATIENT_1\]/);
+  assert.match(sent, /\[DOCTOR_1\]/);
+  assert.match(sent, /\[EMAIL_1\]/);
   assert.ok(sent.includes("21 of 27, Severe"), "scores are sent");
 });
 
@@ -249,7 +251,8 @@ test("on a later visit the AI gets the current plan, with PHI removed", async ()
   await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
   const sent = JSON.stringify(calls[0]);
   assert.ok(!sent.includes("first visit"), "the current plan is sent");
-  assert.ok(sent.includes("[PATIENT] sleeps 7 hours") && sent.includes("[DOCTOR] checks in weekly"));
+  assert.match(sent, /\[PATIENT_\d+\] sleeps 7 hours/);
+  assert.match(sent, /\[DOCTOR_\d+\] checks in weekly/);
   assert.ok(!sent.includes("Lucia") && !sent.includes("Bellweather") && !sent.includes("646-555-0111"));
   assert.ok(state.audits[0].redactions >= 7, "plan redactions are counted too");
 });
@@ -294,4 +297,37 @@ test("the alert's 15 minutes count from when it is saved, not from the job start
   const a = state.alerts[0];
   assert.equal(a.createdAt.toISOString(), "2027-01-15T10:00:40.000Z");
   assert.equal(a.nextActionAt - a.createdAt, 15 * 60 * 1000);
+});
+
+test("the real details are put back in the AI's answer; a made-up tag stays", async () => {
+  const { state, db, writeAudit, sendAlert } = makeWorld();
+  // A fake AI that uses the tags it was given, and also makes one up.
+  let sentTags = [];
+  const llm = async (prompt) => {
+    const sent = JSON.stringify(prompt);
+    sentTags = [...new Set(sent.match(/\[[A-Z]+_\d+\]/g))];
+    const patient = sentTags.find((t) => t.startsWith("[PATIENT_"));
+    const email = sentTags.find((t) => t.startsWith("[EMAIL_"));
+    const answer = {
+      ...GOOD,
+      summary: `${patient} slept badly and shared ${email}.`,
+      plan: { ...GOOD.plan, patientTasks: ["If you feel unsafe, contact [PHONE] right away."] },
+    };
+    return { content: JSON.stringify(answer), model: "test-model" };
+  };
+  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
+  assert.ok(sentTags.length >= 3, "numbered tags were sent");
+  assert.ok(!/\[[A-Z]+_\d+\]/.test(state.analysis.summary), `no numbered tag is saved: ${state.analysis.summary}`);
+  assert.match(state.analysis.summary, /Lucia/);
+  assert.match(state.analysis.summary, /lucia\.f@example\.com/);
+  assert.deepEqual(state.analysis.planDraft.patientTasks, ["If you feel unsafe, contact [PHONE] right away."]);
+});
+
+test("the AI is told the crisis line and not to make up contact details", async () => {
+  const { db, writeAudit, sendAlert } = makeWorld();
+  const { llm, calls } = fakeLlm(GOOD);
+  await makeSessionAnalysisJob({ db, llm, config: DEV, writeAudit, sendAlert, log: quiet })({ analysisId: "a1" });
+  const system = calls[0][0].content;
+  assert.match(system, /988/);
+  assert.match(system, /Never make up a tag/);
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { redact, redactAll, TAGS } from "../lib/redact.js";
+import { redact, redactAll, TAGS, makeVault, restore, findTags } from "../lib/redact.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chats } = JSON.parse(fs.readFileSync(path.join(here, "fixtures/phi-chats.json"), "utf8"));
@@ -90,6 +90,29 @@ test("everyday health sentences stay whole", () => {
   ]) {
     assert.equal(redact(s).text, s, s);
   }
+});
+
+test("with a vault, tags are numbered and the details can be put back", () => {
+  const vault = makeVault();
+  const known = { patient: { name: "Maya Brooks" } };
+  const a = redact("Maya called 212-555-0148 and 212-555-0199.", known, vault).text;
+  const b = redact("Maya will call 212-555-0148 again.", known, vault).text;
+  assert.equal(a, "[PATIENT_1] called [PHONE_1] and [PHONE_2].");
+  assert.equal(b, "[PATIENT_1] will call [PHONE_1] again.", "the same detail keeps its tag");
+  assert.equal(restore(a, vault), "Maya called 212-555-0148 and 212-555-0199.");
+  const sister = redact("my sister Anna lives in Springfield 49007", {}, vault).text;
+  assert.equal(sister, "my sister [NAME_1] lives in [ADDRESS_1] [ZIP_1]");
+  assert.equal(restore(sister, vault), "my sister Anna lives in Springfield 49007");
+  assert.deepEqual(
+    restore({ x: ["[PHONE_2]", "[PHONE]", "[PHONE_9]"], n: 7 }, vault),
+    { x: ["212-555-0199", "[PHONE]", "[PHONE_9]"], n: 7 },
+    "unknown tags stay"
+  );
+});
+
+test("findTags finds every tag left, numbered or not", () => {
+  assert.deepEqual(findTags({ a: "Call [PHONE] or [NAME_3].", b: ["fine", "[DATE]"] }), ["[PHONE]", "[NAME_3]", "[DATE]"]);
+  assert.deepEqual(findTags("A [note] and 988 are fine."), []);
 });
 
 test("names after clue words; the clue word stays", () => {

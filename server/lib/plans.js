@@ -12,6 +12,7 @@
 
 import { z } from "zod";
 import { planMentionsMedication } from "./medication.js";
+import { findTags } from "./redact.js";
 import { NOTIFICATION_PATHS } from "./notificationPaths.js";
 
 // A list typed by the doctor: trimmed, empty lines dropped.
@@ -67,6 +68,13 @@ export const checkReview = (body, analysis, now = new Date()) => {
   // The AI gave a risk level: the doctor must say if it was right.
   if (analysis.riskLevel && !review.riskMark) {
     throw new ReviewError("riskMark: Please say if the risk level was right or wrong.");
+  }
+
+  // No tag like "[PHONE]" may reach the patient: the AI sometimes writes one
+  // itself. The doctor must replace it with real text first.
+  const tags = findTags({ summary: review.summary, plan: review.plan });
+  if (tags.length > 0) {
+    throw new ReviewError(`plan: Please replace ${tags.join(", ")} with real text before approving.`);
   }
 
   // Plans never contain medication (spec FR-015).

@@ -9,6 +9,8 @@
 //      or "Dr.".
 //
 // redact(text, known) -> { text, count }    count = how many items removed
+// redact(text, known, vault) numbers the tags ([PHONE_1]) and remembers
+// them, so restore() can put the real details back in the AI's answer.
 //
 // Limit: a stranger's name with no clue word before it ("Anna came by")
 // cannot be found by rules. That is why we also only send to an LLM
@@ -156,44 +158,102 @@ const PATTERN_RULES = [
   // Zip codes: 5 digits, only right after the word "zip", an address, or a
   // capitalised city or state ("Springfield 49007", "IL 62704").
   // Other 5-digit numbers stay, so "10000 steps" keeps its meaning.
-  [/(?<=(?:\b[Zz]ip(?:\s+[Cc]ode)?:?|\[ADDRESS\],?|\b\p{Lu}[\p{L}-]+,?)\s+)\d{5}(?:-\d{4})?\b/gu, TAGS.ZIP],
+  [/(?<=(?:\b[Zz]ip(?:\s+[Cc]ode)?:?|\[ADDRESS(?:_\d+)?\],?|\b\p{Lu}[\p{L}-]+,?)\s+)\d{5}(?:-\d{4})?\b/gu, TAGS.ZIP],
   // The word just before a zip code is almost always a city ("Springfield 49007").
   // A city and state are removed together: "Springfield, IL 62704".
-  [/(?<![\p{L}])\p{Lu}[\p{L}-]+(?:,?\s+\p{Lu}[\p{L}-]+)?,?\s+(?=\[ZIP\])/gu, `${TAGS.ADDRESS} `],
+  [/(?<![\p{L}])\p{Lu}[\p{L}-]+(?:,?\s+\p{Lu}[\p{L}-]+)?,?\s+(?=\[ZIP(?:_\d+)?\])/gu, TAGS.ADDRESS, "city"],
   // Names after a clue word: "my sister Anna", "Dr. Smith", "my name is Sam".
   // No "ignore case" flag here: the name itself must start with a capital
-  // letter, so "call me tomorrow" stays as it is.
-  [new RegExp(`\\b([Mm]y\\s+(?:${RELATION})(?:\\s+is|,)?\\s+)\\p{Lu}[\\p{L}'-]+`, "gu"), `$1${TAGS.NAME}`],
-  [/\b((?:Dr|Mr|Mrs|Ms|Miss|Prof)\.?\s+)\p{Lu}[\p{L}'-]+/gu, `$1${TAGS.NAME}`],
-  [/\b((?:[Mm]y name is|I am called|I'm called|[Cc]all me)\s+)\p{Lu}[\p{L}'-]+/gu, `$1${TAGS.NAME}`],
+  // letter, so "call me tomorrow" stays as it is. The clue word stays.
+  [new RegExp(`\\b([Mm]y\\s+(?:${RELATION})(?:\\s+is|,)?\\s+)\\p{Lu}[\\p{L}'-]+`, "gu"), TAGS.NAME, "keepClue"],
+  [/\b((?:Dr|Mr|Mrs|Ms|Miss|Prof)\.?\s+)\p{Lu}[\p{L}'-]+/gu, TAGS.NAME, "keepClue"],
+  [/\b((?:[Mm]y name is|I am called|I'm called|[Cc]all me)\s+)\p{Lu}[\p{L}'-]+/gu, TAGS.NAME, "keepClue"],
 ];
 
-// Counts and replaces one rule. A replacement with "$1" keeps the clue word.
-const applyRule = (text, [regex, replacement], counter) =>
-  text.replace(regex, (...args) => {
+// ---- Putting details back (the "vault") ----
+// For the AI, each detail gets a numbered tag: [PHONE_1], [PATIENT_1].
+// The vault is a private list of what each tag stands for. It stays on our
+// server and is never sent. When the AI answers, restore() puts the real
+// details back, so the doctor and patient never see a tag.
+// The same detail always gets the same tag within one vault.
+export const makeVault = () => ({ byTag: new Map(), byValue: new Map(), counts: {} });
+
+const tagFor = (vault, tag, original) => {
+  if (!vault) return tag;
+  const kind = tag.slice(1, -1);
+  const key = `${kind}\u0000${original}`;
+  let numbered = vault.byValue.get(key);
+  if (!numbered) {
+    vault.counts[kind] = (vault.counts[kind] ?? 0) + 1;
+    numbered = `[${kind}_${vault.counts[kind]}]`;
+    vault.byValue.set(key, numbered);
+    vault.byTag.set(numbered, original);
+  }
+  return numbered;
+};
+
+// Counts and replaces one rule.
+//   "keepClue": keeps the clue word in group 1 ("my sister "), tags the rest.
+//   "city":     tags the city, keeps one space before the zip code tag.
+const applyRule = (text, [regex, tag, how], counter, vault) =>
+  text.replace(regex, (match, ...rest) => {
     counter.count++;
-    const groups = args.slice(1, -2);
-    return replacement.replace(/\$(\d)/g, (_, n) => groups[Number(n) - 1] ?? "");
+    if (how === "keepClue") {
+      const clue = rest[0];
+      return clue + tagFor(vault, tag, match.slice(clue.length));
+    }
+    if (how === "city") return `${tagFor(vault, tag, match.replace(/,?\s+$/, ""))} `;
+    return tagFor(vault, tag, match);
   });
 
 // Removes PHI from one text. Never throws on odd input: non-text gives "".
-export const redact = (text, known = {}) => {
+// With a vault, the tags are numbered and can be put back with restore().
+export const redact = (text, known = {}, vault = null) => {
   if (typeof text !== "string" || text === "") return { text: "", count: 0 };
   const counter = { count: 0 };
   let out = text;
-  for (const rule of knownRules(known)) out = applyRule(out, rule, counter);
-  for (const rule of PATTERN_RULES) out = applyRule(out, rule, counter);
+  for (const rule of knownRules(known)) out = applyRule(out, rule, counter, vault);
+  for (const rule of PATTERN_RULES) out = applyRule(out, rule, counter, vault);
   return { text: out, count: counter.count };
 };
 
 // Removes PHI from many texts (for example every chat message).
-// Returns the clean texts and the total count.
-export const redactAll = (texts, known = {}) => {
+// Returns the clean texts and the total count. Share one vault for a whole
+// chat, so a detail has the same tag in every message.
+export const redactAll = (texts, known = {}, vault = null) => {
   let count = 0;
   const clean = texts.map((t) => {
-    const r = redact(t, known);
+    const r = redact(t, known, vault);
     count += r.count;
     return r.text;
   });
   return { texts: clean, count };
+};
+
+// Puts the real details back into a text, or into every text inside a list
+// or object (the AI's whole answer). Tags not in the vault stay as they are:
+// findTags() finds them, so the doctor must fix them before approving.
+export const restore = (value, vault) => {
+  if (typeof value === "string") {
+    return value.replace(/\[[A-Z]+_\d+\]/g, (tag) => vault?.byTag.get(tag) ?? tag);
+  }
+  if (Array.isArray(value)) return value.map((v) => restore(v, vault));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, restore(v, vault)]));
+  }
+  return value;
+};
+
+// Every tag left in a text, list or object, for example "[PHONE]" that the
+// AI wrote itself. Empty list = nothing to fix.
+const TAG_PATTERN = new RegExp(`\\[(?:${Object.keys(TAGS).join("|")})(?:_\\d+)?\\]`, "g");
+export const findTags = (value) => {
+  const found = new Set();
+  const walk = (v) => {
+    if (typeof v === "string") for (const m of v.match(TAG_PATTERN) ?? []) found.add(m);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(value);
+  return [...found];
 };

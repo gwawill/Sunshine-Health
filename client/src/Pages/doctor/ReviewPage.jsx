@@ -25,6 +25,11 @@ const PARTS = [
 const toLines = (items) => (items ?? []).join("\n");
 const fromLines = (text) => text.split("\n").map((t) => t.trim()).filter(Boolean);
 
+// Tags like "[PHONE]" that the AI sometimes writes itself. The patient must
+// never see one, so the doctor replaces them first (same rule as the server).
+const TAG_PATTERN = /\[(?:PATIENT|DOCTOR|NAME|EMAIL|PHONE|URL|ADDRESS|DATE|ID|ZIP|IP)(?:_\d+)?\]/g;
+const findTags = (texts) => [...new Set(texts.flatMap((t) => t.match(TAG_PATTERN) ?? []))];
+
 const PlanView = ({ plan }) => (
   <>
     {PARTS.map(([key, label]) => (
@@ -121,6 +126,7 @@ const ReviewPage = () => {
   if (!a) return <Layout />;
 
   const reviewed = a.status === "reviewed";
+  const leftoverTags = reviewed ? [] : findTags([summary, ...Object.values(parts)]);
   const gaugeColor = { low: "#0f766e", medium: "#f59e42", high: "#c81e1e" }[a.riskLevel] ?? "#5a58e8";
 
   return (
@@ -146,6 +152,14 @@ const ReviewPage = () => {
       )}
       {a.medicationFlag && !reviewed && (
         <Alert type="error" showIcon message="The AI's plan mentions medication." description="Plans in this app cannot contain medication. Please remove it before approving." />
+      )}
+      {leftoverTags.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          message={`Please replace ${leftoverTags.join(", ")} with real text.`}
+          description="The AI wrote a blank it could not fill. The patient must not see it. For emergencies, use: call or text 988, or call 911."
+        />
       )}
 
       <div className="sh-grid2">
@@ -245,8 +259,8 @@ const ReviewPage = () => {
                 onChange={(e) => setNextDate(e.target.value)}
                 aria-label="Next appointment"
               />
-              <Popconfirm title="Approve and send this plan to the patient?" okText="Approve" cancelText="Cancel" onConfirm={handleApprove}>
-                <Button type="primary" size="large" block style={{ marginTop: 14 }} icon={<i className="ri-check-line"></i>}>
+              <Popconfirm title="Approve and send this plan to the patient?" okText="Approve" cancelText="Cancel" onConfirm={handleApprove} disabled={leftoverTags.length > 0}>
+                <Button type="primary" size="large" block style={{ marginTop: 14 }} icon={<i className="ri-check-line"></i>} disabled={leftoverTags.length > 0}>
                   Approve and send to the patient
                 </Button>
               </Popconfirm>

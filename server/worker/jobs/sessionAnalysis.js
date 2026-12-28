@@ -12,7 +12,7 @@
 // A failed try is tried again (3 tries). After the last one, the analysis
 // is "failed" and the doctor is told to write the summary by hand.
 
-import { redactAll } from "../../lib/redact.js";
+import { makeVault, redactAll, restore } from "../../lib/redact.js";
 import { riskLevel, DEFAULT_RISK_SETTINGS } from "../../lib/risk.js";
 import { planMentionsMedication } from "../../lib/medication.js";
 import { NOTIFICATION_PATHS } from "../../lib/notificationPaths.js";
@@ -126,7 +126,10 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, sendAlert,
       select: { senderRole: true, text: true },
     });
     const known = { patient: booking.user, doctor };
-    const { texts, count: chatRedactions } = redactAll(messages.map((m) => m.text), known);
+    // The vault remembers what each numbered tag stands for. It never
+    // leaves this process. Step 5 uses it to put the details back.
+    const vault = makeVault();
+    const { texts, count: chatRedactions } = redactAll(messages.map((m) => m.text), known, vault);
     const cleanMessages = messages.map((m, i) => ({ senderRole: m.senderRole, text: texts[i] }));
 
     // On a later visit, the AI changes the current plan instead of starting
@@ -135,7 +138,7 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, sendAlert,
     let planRedactions = 0;
     const cleanPlan = plan && Object.fromEntries(
       ["goals", "patientTasks", "careSteps", "warningSigns"].map((key) => {
-        const r = redactAll(plan[key], known);
+        const r = redactAll(plan[key], known, vault);
         planRedactions += r.count;
         return [key, r.texts];
       })
@@ -158,7 +161,9 @@ export const makeSessionAnalysisJob = ({ db, llm, config, writeAudit, sendAlert,
     try {
       const answer = await llm(prompt);
       usedModel = answer.model;
-      result = parseAnalysis(answer.content);
+      // Put the real details back, so nobody sees "[PHONE_1]". A tag the AI
+      // made up itself stays; the doctor must fix it before approving.
+      result = restore(parseAnalysis(answer.content), vault);
       settings = (await db.settings.findUnique({ where: { id: 1 } })) ?? DEFAULT_RISK_SETTINGS;
       level = riskLevel(result.riskScore, settings);
     } catch (err) {

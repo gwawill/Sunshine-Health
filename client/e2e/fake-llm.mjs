@@ -12,7 +12,9 @@ export const FAKE_ANALYSIS = {
   riskReasons: ["Poor sleep", "Work stress"],
   plan: {
     goals: ["Sleep 7 hours most nights", "Feel calmer at work"],
-    patientTasks: ["Walk for 20 minutes", "Bed by 22:30"],
+    // The last task has a blank the AI made up, like a real AI once did.
+    // The doctor must fix it before approving (care-flow.cy.js).
+    patientTasks: ["Walk for 20 minutes", "Bed by 22:30", "If you feel unsafe, contact [PHONE] right away."],
     careSteps: ["Check sleep at the next visit"],
     nextAppointmentInDays: 14,
     warningSigns: ["Not sleeping at all for two nights"],

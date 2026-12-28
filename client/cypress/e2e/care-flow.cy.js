@@ -115,6 +115,15 @@ describe("Care journey", { testIsolation: false }, () => {
     cy.contains("Work stress");
 
     cy.contains("button", "Right").click();
+
+    // The AI left a "[PHONE]" blank: approving is blocked until it is fixed.
+    cy.contains("Please replace [PHONE] with real text.");
+    cy.contains("button", "Approve and send to the patient").should("be.disabled");
+    cy.get("#patientTasks")
+      .clear()
+      .type("Walk for 20 minutes{enter}Bed by 22:30{enter}If you feel unsafe, call or text 988 right away.");
+    cy.contains("Please replace [PHONE]").should("not.exist");
+
     cy.contains("button", "Approve and send to the patient").click();
     cy.confirmPopup("Approve");
     cy.contains("Approved summary and plan");
@@ -126,6 +135,8 @@ describe("Care journey", { testIsolation: false }, () => {
     cy.contains("My care plan");
     cy.contains("Sleep 7 hours most nights");
     cy.contains("Not sleeping at all for two nights");
+    cy.contains("If you feel unsafe, call or text 988 right away.");
+    cy.contains("[PHONE]").should("not.exist");
     cy.get('[aria-label="Done today: Walk for 20 minutes"]').should("have.attr", "aria-pressed", "false").click();
     cy.get('[aria-label="Done today: Walk for 20 minutes"]').should("have.attr", "aria-pressed", "true");
   });

@@ -136,3 +136,12 @@ test("approving the review closes this chat's open alert, and only that one", as
   assert.equal(mine.acknowledgedAt, NOW);
   assert.equal(other.status, "open");
 });
+
+test("a tag left in the summary or plan blocks the approval", () => {
+  assert.match(
+    issue({ ...GOOD_BODY, plan: { ...GOOD_BODY.plan, patientTasks: ["If you feel unsafe, contact [PHONE] right away."] } }),
+    /Please replace \[PHONE\] with real text/
+  );
+  assert.match(issue({ ...GOOD_BODY, summary: "[PATIENT_2] sleeps badly." }), /\[PATIENT_2\]/);
+  assert.equal(issue({ ...GOOD_BODY, summary: "Uses [brackets] and 988." }), null, "normal brackets are fine");
+});
