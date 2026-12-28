@@ -118,8 +118,13 @@ const knownRules = (known = {}) => {
 
 const MONTHS =
   "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
-const STREET =
-  "street|st|avenue|ave|road|rd|lane|ln|drive|dr|boulevard|blvd|way|court|ct|place|pl|terrace|circle|cir|highway|hwy";
+// Street words. The first letter may be small or capital ("Oak street").
+const STREET = [
+  "street", "st", "avenue", "ave", "road", "rd", "lane", "ln", "drive", "dr", "boulevard", "blvd",
+  "way", "court", "ct", "place", "pl", "terrace", "circle", "cir", "highway", "hwy",
+]
+  .map((w) => `[${w[0].toUpperCase()}${w[0]}]${w.slice(1)}`)
+  .join("|");
 const RELATION =
   "wife|husband|son|daughter|mother|mom|mum|father|dad|sister|brother|friend|partner|boyfriend|girlfriend|boss|colleague|coworker|neighbo(?:u)?r|cousin|aunt|uncle|grandma|grandmother|grandpa|grandfather|therapist|teacher";
 
@@ -137,15 +142,24 @@ const PATTERN_RULES = [
   [new RegExp(`\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`, "gi"), TAGS.DATE],
   // US social security number style, before phone numbers.
   [/\b\d{3}-\d{2}-\d{4}\b/g, TAGS.ID],
+  // Long zip codes ("IL 62704-1234"), before phone numbers: their 9 digits
+  // would otherwise look like a phone number and the city would stay.
+  [/(?<=(?:\b[Zz]ip(?:\s+[Cc]ode)?:?|\b\p{Lu}[\p{L}-]+,?)\s+)\d{5}-\d{4}\b/gu, TAGS.ZIP],
   // Phone numbers: 7 or more digits with common separators.
   [/(?<![\w-])\(?\+?\d(?:[\s().-]*\d){6,14}(?!\w)/g, TAGS.PHONE],
-  // Street addresses: "12 Oak Street", "4B Elm Rd".
-  [new RegExp(`\\b\\d+[a-z]?\\s+(?:[\\p{L}]+\\s+){0,3}(?:${STREET})\\b\\.?`, "giu"), TAGS.ADDRESS],
-  // Other long numbers (record or account numbers), then 5-digit zip codes.
+  // Street addresses: "12 Oak Street", "4B Elm Rd", "7 North Park Ave".
+  // The street name must start with a capital letter. Without that rule,
+  // everyday words were removed: "20 minutes on the way home".
+  [new RegExp(`\\b\\d+[A-Za-z]?\\s+(?:\\p{Lu}[\\p{L}'-]*\\.?\\s+){1,3}(?:${STREET})\\b\\.?`, "gu"), TAGS.ADDRESS],
+  // Other long numbers (record or account numbers).
   [/\b\d{6,}\b/g, TAGS.ID],
-  [/\b\d{5}(?:-\d{4})?\b/g, TAGS.ZIP],
+  // Zip codes: 5 digits, only right after the word "zip", an address, or a
+  // capitalised city or state ("Springfield 49007", "IL 62704").
+  // Other 5-digit numbers stay, so "10000 steps" keeps its meaning.
+  [/(?<=(?:\b[Zz]ip(?:\s+[Cc]ode)?:?|\[ADDRESS\],?|\b\p{Lu}[\p{L}-]+,?)\s+)\d{5}(?:-\d{4})?\b/gu, TAGS.ZIP],
   // The word just before a zip code is almost always a city ("Springfield 49007").
-  [/(?<![\p{L}])\p{Lu}[\p{L}-]+(?:\s+\p{Lu}[\p{L}-]+)?,?\s+(?=\[ZIP\])/gu, `${TAGS.ADDRESS} `],
+  // A city and state are removed together: "Springfield, IL 62704".
+  [/(?<![\p{L}])\p{Lu}[\p{L}-]+(?:,?\s+\p{Lu}[\p{L}-]+)?,?\s+(?=\[ZIP\])/gu, `${TAGS.ADDRESS} `],
   // Names after a clue word: "my sister Anna", "Dr. Smith", "my name is Sam".
   // No "ignore case" flag here: the name itself must start with a capital
   // letter, so "call me tomorrow" stays as it is.

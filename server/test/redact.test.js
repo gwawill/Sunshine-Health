@@ -60,6 +60,38 @@ test("ID numbers, zip codes and street addresses", () => {
   assert.equal(redact("I live at 12 Oak Street now").text, `I live at ${TAGS.ADDRESS} now`);
 });
 
+test("real addresses and zip codes are still removed", () => {
+  const cases = [
+    ["12 Oak street", TAGS.ADDRESS],
+    ["4B Elm Rd", TAGS.ADDRESS],
+    ["7 North Park Ave.", TAGS.ADDRESS],
+    ["zip code 49007", `zip code ${TAGS.ZIP}`],
+    ["Springfield 49007", `${TAGS.ADDRESS} ${TAGS.ZIP}`],
+    ["Springfield, IL 62704-1234", `${TAGS.ADDRESS} ${TAGS.ZIP}`],
+  ];
+  for (const [input, output] of cases) assert.equal(redact(input).text, output, input);
+  assert.equal(
+    redact("My sister Anna lives at 12 Oak Street, Springfield 49007.").text,
+    `My sister ${TAGS.NAME} lives at ${TAGS.ADDRESS}, ${TAGS.ADDRESS} ${TAGS.ZIP}.`
+  );
+});
+
+// These used to lose health facts: "way", "place" and "dr" looked like
+// street words, and every 5-digit number looked like a zip code.
+test("everyday health sentences stay whole", () => {
+  for (const s of [
+    "I walk 20 minutes on the way home.",
+    "I took 2 pills from my dr last week.",
+    "I spent 3 days at the place my mom lives.",
+    "I walked 10000 steps yesterday.",
+    "I earn 45000 a year and worry about money.",
+    "I drive 2 hours a day on the highway.",
+    "My mood is 4 out of 10 on most days.",
+  ]) {
+    assert.equal(redact(s).text, s, s);
+  }
+});
+
 test("names after clue words; the clue word stays", () => {
   assert.equal(redact("my sister Anna is kind").text, `my sister ${TAGS.NAME} is kind`);
   assert.equal(redact("My boss is Kevin").text, `My boss is ${TAGS.NAME}`);
