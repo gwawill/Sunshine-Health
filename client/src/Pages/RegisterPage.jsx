@@ -1,8 +1,8 @@
 import React from "react";
 import { Form, Input, Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
-import logo from "../Assets/logo.png";
-import regLogo from "../Assets/reg-logo.png";
+import SunLogo from "../components/theme/SunLogo";
+import SunriseScene from "../components/theme/SunriseScene";
 import { registerUser } from "../api/api";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
@@ -37,8 +37,12 @@ const RegisterPage = () => {
     <>
       <div className="container-fluid">
         <div className="row">
-          <div className="col-md-6 order-md-2">
-            <img src={regLogo} className="w-100 vh-100" alt="" />
+          <div className="col-md-6 order-md-2 p-0 sh-auth-scene">
+            <SunriseScene id="register" focus="sun" />
+            <div className="sh-auth-words">
+              <h2>Start feeling lighter</h2>
+              <p>Care from your doctor, a plan made for you, and a gentle check-in each week.</p>
+            </div>
           </div>
           <div className="col-md-6 order-md-1 d-flex align-items-center">
             <div className="container mt-5">
@@ -51,8 +55,8 @@ const RegisterPage = () => {
                 <h2 className="text-center fw-medium display-5 mb-3 montserrat">
                   Register Form
                 </h2>
-                <div className="d-flex mx-auto justify-content-center w-75">
-                  <img src={logo} className="w-75" alt={logo} />
+                <div className="d-flex mx-auto justify-content-center mb-4">
+                  <SunLogo size={40} />
                 </div>
                 <Form.Item
                   label="Name"

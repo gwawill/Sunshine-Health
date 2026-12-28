@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import "./layout.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import logo from "../Assets/logo.png";
+import SunLogo from "./theme/SunLogo";
 import { useDispatch, useSelector } from "react-redux";
 import { setUser } from "../redux/userSlice";
 import { Badge } from "antd";
@@ -126,11 +126,9 @@ const Layout = ({ children }) => {
         <div className="d-flex layout">
           {/********** SIDEBAR  ***********/}
           <div className={collapsed ? "collapsed-sidebar" : "sidebar"}>
-            {collapsed ? (
-              <h3 className="fw-bold">AH</h3>
-            ) : (
-              <img className="app-logo" src={logo} alt={logo} />
-            )}
+            <div className="app-logo">
+              <SunLogo size={collapsed ? 34 : 30} showName={!collapsed} />
+            </div>
 
             <div className="menu">
               {menuTobeRendered.map((menu) => {
@@ -215,7 +213,7 @@ const Layout = ({ children }) => {
                 >
                   <i className="ri-notification-2-line notification-icon px-3"></i>
                 </Badge>
-                <Link className="anchor text-secondary fw-bold" to={"/profile"}>
+                <Link className="anchor fw-bold" style={{ color: "var(--sh-ink)", textDecoration: "none" }} to={"/profile"}>
                   {user?.name}
                 </Link>
               </div>

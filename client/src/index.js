@@ -1,7 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
+import "./theme/theme.css";
 import App from "./App";
+import { ConfigProvider } from "antd";
+import { antdTheme } from "./theme/theme";
 import reportWebVitals from "./reportWebVitals";
 import { BrowserRouter } from "react-router-dom";
 import axios from "axios";
@@ -14,7 +17,10 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <Provider store={store}>
     <BrowserRouter>
-      <App />
+      {/* The "Sunshine" theme for every Ant Design part (theme/theme.js) */}
+      <ConfigProvider theme={antdTheme}>
+        <App />
+      </ConfigProvider>
     </BrowserRouter>
   </Provider>
 );

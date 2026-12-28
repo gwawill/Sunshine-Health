@@ -1,8 +1,8 @@
 import React from "react";
 import { Form, Input, Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
-import logo from "../Assets/logo.png";
-import logLogo from "../Assets/log-logo.png";
+import SunLogo from "../components/theme/SunLogo";
+import SunriseScene from "../components/theme/SunriseScene";
 import toast from "react-hot-toast";
 import { loginUser } from "../api/api";
 import { useDispatch } from "react-redux";
@@ -38,8 +38,12 @@ const LoginPage = () => {
     <>
       <div className="container-fluid">
         <div className="row">
-          <div className="col-md-6 order-md-2">
-            <img src={logLogo} className="w-100 vh-100" alt={logLogo} />
+          <div className="col-md-6 order-md-2 p-0 sh-auth-scene">
+            <SunriseScene id="login" focus="sun" />
+            <div className="sh-auth-words">
+              <h2>Welcome back</h2>
+              <p>A little more light, every day.</p>
+            </div>
           </div>
           <div className="col-md-6 order-md-1 d-flex align-items-center">
             <div className="container mt-5">
@@ -52,8 +56,8 @@ const LoginPage = () => {
                 <h2 className="text-center fw-medium display-5 mb-3 montserrat">
                   Login Form
                 </h2>
-                <div className="d-flex mx-auto justify-content-center w-75">
-                  <img src={logo} className="w-75" alt={logo} />
+                <div className="d-flex mx-auto justify-content-center mb-4">
+                  <SunLogo size={40} />
                 </div>
 
                 <Form.Item

@@ -1,0 +1,226 @@
+/* The "Sunshine" theme for the old pages and Bootstrap parts.
+   Ant Design gets the same colors from theme.js.
+   Periwinkle = main. Sun gold = accent. Teal = good news. Red = crisis only. */
+
+:root {
+  --sh-main: #5a58e8;
+  --sh-main-hover: #4a48d6;
+  --sh-main-soft: #ecebff;
+  --sh-gold: #f5b82e;
+  --sh-gold-soft: #fff3d1;
+  --sh-peach: #ffe9d6;
+  --sh-cream: #fffaf2;
+  --sh-lavender: #f1efff;
+  --sh-teal: #0f766e;
+  --sh-teal-soft: #e3f6f2;
+  --sh-red: #c81e1e;
+  --sh-red-soft: #fde8e8;
+  --sh-ink: #1f1d3d;
+  --sh-muted: #5f5c7c;
+  --sh-line: #efe9f7;
+  --sh-shadow: 0 18px 40px -28px rgba(90, 88, 232, 0.55);
+  --sh-heading: "Nunito", system-ui, sans-serif;
+  --sh-body: "Nunito Sans", system-ui, sans-serif;
+
+  /* Bootstrap's own variables */
+  --bs-body-bg: var(--sh-cream);
+  --bs-body-color: var(--sh-ink);
+  --bs-body-font-family: var(--sh-body);
+  --bs-primary: var(--sh-main);
+  --bs-primary-rgb: 90, 88, 232;
+  --bs-success: var(--sh-teal);
+  --bs-success-rgb: 15, 118, 110;
+  --bs-danger: var(--sh-red);
+  --bs-danger-rgb: 200, 30, 30;
+  --bs-link-color: var(--sh-main);
+  --bs-link-color-rgb: 90, 88, 232;
+  --bs-link-hover-color: var(--sh-main-hover);
+  --bs-border-color: var(--sh-line);
+}
+
+body {
+  background: var(--sh-cream);
+  color: var(--sh-ink);
+  font-family: var(--sh-body);
+}
+
+h1, h2, h3, h4, h5, h6, .montserrat, .poppins {
+  font-family: var(--sh-heading);
+  letter-spacing: -0.01em;
+}
+h1, h2, h3 {
+  font-weight: 800;
+}
+
+/* ---- Bootstrap buttons ---- */
+.btn {
+  border-radius: 999px;
+  font-family: var(--sh-heading);
+  font-weight: 700;
+  padding-inline: 1.1rem;
+}
+.btn-primary {
+  --bs-btn-bg: var(--sh-main);
+  --bs-btn-border-color: var(--sh-main);
+  --bs-btn-hover-bg: var(--sh-main-hover);
+  --bs-btn-hover-border-color: var(--sh-main-hover);
+  --bs-btn-active-bg: var(--sh-main-hover);
+  --bs-btn-active-border-color: var(--sh-main-hover);
+  --bs-btn-disabled-bg: var(--sh-main);
+  --bs-btn-disabled-border-color: var(--sh-main);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--sh-main);
+  --bs-btn-border-color: var(--sh-main);
+  --bs-btn-hover-bg: var(--sh-main);
+  --bs-btn-hover-border-color: var(--sh-main);
+  --bs-btn-active-bg: var(--sh-main-hover);
+  --bs-btn-active-border-color: var(--sh-main-hover);
+}
+.btn-success {
+  --bs-btn-bg: var(--sh-teal);
+  --bs-btn-border-color: var(--sh-teal);
+  --bs-btn-hover-bg: #0b5f58;
+  --bs-btn-hover-border-color: #0b5f58;
+  --bs-btn-active-bg: #0b5f58;
+  --bs-btn-active-border-color: #0b5f58;
+}
+.btn-danger {
+  --bs-btn-bg: var(--sh-red);
+  --bs-btn-border-color: var(--sh-red);
+  --bs-btn-hover-bg: #a91717;
+  --bs-btn-hover-border-color: #a91717;
+}
+.btn-outline-secondary {
+  --bs-btn-color: var(--sh-muted);
+  --bs-btn-border-color: var(--sh-line);
+  --bs-btn-hover-bg: var(--sh-lavender);
+  --bs-btn-hover-color: var(--sh-ink);
+  --bs-btn-hover-border-color: var(--sh-line);
+}
+
+/* ---- Text colors ---- */
+.text-primary { color: var(--sh-main) !important; }
+.text-success { color: var(--sh-teal) !important; }
+.text-danger { color: var(--sh-red) !important; }
+.text-muted { color: var(--sh-muted) !important; }
+a { color: var(--sh-main); }
+a:hover { color: var(--sh-main-hover); }
+
+/* ---- Cards and lists (doctor cards, profile pages) ---- */
+.card {
+  border: 1px solid var(--sh-line);
+  border-radius: 24px;
+  box-shadow: var(--sh-shadow);
+  overflow: hidden;
+}
+.card.shadow {
+  box-shadow: var(--sh-shadow) !important;
+}
+.list-group-item {
+  border-color: var(--sh-line);
+}
+.form-control, .form-select {
+  border-radius: 12px;
+  border-color: #dcd8f0;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--sh-main);
+  box-shadow: 0 0 0 3px var(--sh-main-soft);
+}
+
+/* ---- Ant Design touches ---- */
+.ant-btn-primary {
+  box-shadow: 0 8px 20px -10px rgba(90, 88, 232, 0.7);
+}
+.ant-table-wrapper .ant-table {
+  border: 1px solid var(--sh-line);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* ---- Loading spinner ---- */
+.loader-container {
+  background-color: rgba(31, 29, 61, 0.45) !important;
+  opacity: 1 !important;
+}
+.spinner-border {
+  color: var(--sh-main) !important;
+}
+.spinner-border::after {
+  border-color: var(--sh-gold) !important;
+  border-top-color: transparent !important;
+}
+
+/* ---- Shared theme pieces ---- */
+.sh-sun-card {
+  background: linear-gradient(140deg, var(--sh-gold-soft), var(--sh-peach));
+  border: 0;
+}
+.sh-welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(180deg, #effaf6, var(--sh-cream));
+  border-radius: 24px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+.sh-welcome h1 {
+  font-size: clamp(26px, 3vw, 36px);
+  margin: 0 0 8px;
+}
+.sh-welcome p {
+  color: var(--sh-muted);
+  margin: 0;
+}
+.sh-welcome svg {
+  width: 100%;
+  height: auto;
+  max-height: 240px;
+}
+@media (max-width: 768px) {
+  .sh-welcome {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Login and register: the sunrise scene fills its half */
+.sh-auth-scene {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+.sh-auth-scene svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sh-auth-scene .sh-auth-words {
+  position: relative;
+  color: #fff;
+  padding: clamp(32px, 6vw, 72px);
+  text-shadow: 0 2px 14px rgba(40, 30, 120, 0.35);
+}
+.sh-auth-scene h2 {
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 900;
+}
+.sh-auth-scene p {
+  font-size: 18px;
+  max-width: 24em;
+}
+@media (max-width: 767px) {
+  .sh-auth-scene {
+    min-height: 260px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sh-sun { animation: sh-rise 3.5s ease-out both; }
+  .sh-fly { animation: sh-float 4s ease-in-out infinite alternate; }
+}
+@keyframes sh-rise { from { transform: translateY(70px); } to { transform: none; } }
+@keyframes sh-float { to { transform: translateY(-10px); } }

@@ -168,10 +168,12 @@ const ChatRoom = () => {
                 className={`d-flex mb-2 ${mine ? "justify-content-end" : "justify-content-start"}`}
               >
                 <div
-                  className="p-2 rounded"
+                  className="px-3 py-2"
                   style={{
                     maxWidth: "75%",
-                    background: mine ? "#e6f4ff" : "#f5f5f5",
+                    borderRadius: 18,
+                    // Theme colors: my messages periwinkle-soft, the other person's lavender
+                    background: mine ? "var(--sh-main-soft)" : "var(--sh-lavender)",
                     whiteSpace: "pre-wrap",
                     wordBreak: "break-word",
                   }}
