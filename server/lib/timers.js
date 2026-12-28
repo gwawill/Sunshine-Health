@@ -3,7 +3,8 @@
 // again if they got stuck (T13), move open alerts on and tell the admin
 // about late reviews (T16).
 // T18 adds task reminders, check-in prompts and the "stopped engaging" check.
-// From T23 they move to their own "scheduler" process.
+// They stay inside the server (deployment is out of scope, 2026-12-28),
+// so run only one server at a time.
 //
 // Every job is safe to run twice at the same time: each change only
 // matches rows that still need it (see lib/chatEnd.js).

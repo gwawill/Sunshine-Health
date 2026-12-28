@@ -103,7 +103,9 @@ safety. (HIPAA is the US law for protecting health data.)
 - **JavaScript only, like the old project. No TypeScript** (decided
   2026-12-27). New screens are React `.jsx` files in the old pages' style.
   Upgrades follow the old project's stack unless the user says otherwise.
-- Production runs with **PM2** (a Node process manager) behind **nginx**.
+- **No deployment work** (decided 2026-12-28): no PM2, no nginx, no
+  release setup, no worker scaling. The server and the worker are started
+  by hand.
 - Cypress tests (browser tests) come **last**, not first.
 
 ### Final business logic (approved 2026-12-26)
@@ -172,7 +174,7 @@ The admin is the backup.
 ### Plan files
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
-- `spec/design.md` — how: processes, data model, API, flows, deployment.
-- `spec/tasks.md` — the steps, T00 to T26. Do them in order.
+- `spec/design.md` — how: processes, data model, API, flows.
+- `spec/tasks.md` — the steps, T00 to T26 (T23 and T24 removed). Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.

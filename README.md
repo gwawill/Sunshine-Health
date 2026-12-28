@@ -97,8 +97,8 @@ What changed:
   needs (added in earlier tasks). The tables are tiny in development, so
   the time is all network. No new index was added.
 
-Most of the remaining time is the trip to the database. In production, put
-the server in the same region as the database (see `spec/design.md`, 12).
+Most of the remaining time is the trip to the faraway database (about
+0.32 s per call).
 
 
 ## Contributing

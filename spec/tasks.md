@@ -201,9 +201,8 @@ Added 2026-12-27, after T06 and T07 showed slow requests.
   Each query takes about 0.32 s, because the development database is in
   Supabase's US East region, far from the development PC. A request with
   7 queries takes over 2 s. The pool change did not change this (10 of 77
-  requests over 1 s before and after). The fix is to run the server in the
-  same region as the database in production (see T24), and to cut queries
-  per request where it matters (T22).
+  requests over 1 s before and after). The fix is to cut queries per
+  request where it matters (T22).
 
 ### T08 — Doctor sees the assessment
 
@@ -478,7 +477,7 @@ Plan changed on 2026-12-27 (user decision):
 
 ---
 
-## Phase 7 — Progress, speed and production (P3)
+## Phase 7 — Progress and speed (P3)
 
 ### T21 — Doctor progress view
 
@@ -502,37 +501,12 @@ Plan changed on 2026-12-27 (user decision):
 - Check: both measurements are real runs. Regression check.
 - Spec: Story 12 (item 1).
 
-### T23 — PM2, the timer process and worker scaling
-
-- Needs: T13
-- Do:
-  - `ecosystem.config.cjs` with all processes.
-  - Move the timers out of the server into their own `scheduler` process,
-    so two servers (blue and green) never run them twice.
-  - `scaler/index.js`, as in design 12.3. Unit test for the math.
-- Check:
-  - Queue 30 fake jobs: worker count goes up. Empty queue: it goes down.
-  - Kill a worker: PM2 restarts it.
-  - Regression check.
-- Spec: Story 12 (item 2).
-
-### T24 — Blue/green release with rollback
-
-- Needs: T23
-- Do:
-  - `deploy/nginx.conf` (with WebSocket headers for the chat) and `deploy/deploy.js`.
-  - Release steps written in `README.md`.
-  - The server runs in the same region as the Supabase project (design 12).
-- Check:
-  - Release a good version: no failed requests while switching.
-  - Release a version whose `/health` fails: it rolls back by itself.
-  - An open chat reconnects after the switch.
-  - Regression check.
-- Spec: Story 12 (item 3). Design 12.4.
-
 ---
 
 ## Phase 8 — Browser tests and docs (last)
+
+The old T23 (PM2, timer process, worker scaling) and T24 (blue/green
+release) were removed on 2026-12-28: deployment is out of scope.
 
 ### T25 — Cypress tests
 
@@ -549,7 +523,7 @@ Plan changed on 2026-12-27 (user decision):
 
 - Needs: T25
 - Do:
-  - Update `README.md`: features, setup, all processes, `.env` keys.
+  - Update `README.md`: features, setup, the server and the worker, `.env` keys.
   - Check that the `CLAUDE.md` business logic still matches `spec/spec.md`.
 - Check: a fresh setup from the README works. Regression check.
 
@@ -564,7 +538,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T11 -> T12 -> T13 -> T14              Phase 4: AI summary
             -> T15 -> T16                            Phase 5: alerts
             -> T17 -> T18 -> T19 -> T20              Phase 6: between visits
-            -> T21 -> T22 -> T23 -> T24              Phase 7: production
+            -> T21 -> T22                            Phase 7: progress and speed
             -> T25 -> T26                            Phase 8: tests and docs
 ```
 

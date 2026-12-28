@@ -343,15 +343,12 @@ Acceptance:
 1. The doctor sees PHQ-9 and GAD-7 trends over time for each patient.
 2. The doctor sees check-in moods and how many tasks are done.
 
-### Story 12 — Speed and running in production (P3)
+### Story 12 — Speed (P3)
 
 Acceptance:
 
 1. The busiest endpoints are measured before and after caching and indexes.
    The p95 time (95 of 100 requests are faster than this) is written down.
-2. The number of worker processes grows and shrinks with the queue length.
-3. A new release goes live with no downtime, and rolls back by itself
-   if the health check fails.
 
 ### Story 13 — Browser tests (P3, last)
 
@@ -406,6 +403,8 @@ Acceptance:
 - Payments.
 - Mobile apps.
 - An on-call doctor role.
+- Deployment: production servers, process managers (PM2), nginx,
+  releases with no downtime, and worker scaling (decided 2026-12-28).
 
 ## B9. Decisions (confirmed)
 
@@ -448,3 +447,10 @@ The user made these changes after T08:
    development the worker refuses it unless `LLM_BAA_SIGNED=true` is set
    with a real signed agreement. Before real patients, switch to a
    provider that signs a BAA (or a self-hosted model).
+
+## B11. Decisions (2026-12-28)
+
+1. **No deployment work.** The old tasks T23 (PM2, a separate timer
+   process, worker scaling) and T24 (blue/green release) are removed.
+   The app runs as two processes started by hand: the server (with its
+   timers) and the worker. Deployment is out of scope (B8).

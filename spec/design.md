@@ -3,7 +3,7 @@
 Status: Approved by the user on 2026-12-26
 Date: 2026-12-26. Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase.
 Also 2026-12-27: no alert at booking, no live notifications; Socket.IO is for
-the chat only; timers run inside the server until T23 (spec B10).
+the chat only; timers run inside the server (spec B10, B11).
 Other files: `spec.md` (what and why), `tasks.md` (the steps)
 
 This file says **how** we build what `spec.md` asks for.
@@ -42,7 +42,8 @@ Problems in the current code that this upgrade must fix:
 
 ## 2. Big picture
 
-Four Node processes. All share PostgreSQL (on Supabase) and RabbitMQ.
+Two Node processes, started by hand. Both share PostgreSQL (on Supabase)
+and RabbitMQ. Deployment is out of scope (spec B8, B11).
 
 ```
                  Browser (React)
@@ -61,27 +62,17 @@ Four Node processes. All share PostgreSQL (on Supabase) and RabbitMQ.
         |  worker           |----->| LLM provider      |
         |  (LLM, email)     |      | (BAA signed only) |
         +-------------------+      +-------------------+
-           ^
-           |  reads and updates timers in PostgreSQL
-        +-------------------+      +-------------------+
-        |  scheduler        |      |  scaler           |
-        |  (every minute)   |      | (queue length ->  |
-        +-------------------+      |  worker count)    |
-                                   +-------------------+
 ```
 
 | Process | Job | How many |
 | --- | --- | --- |
-| `api` | HTTP routes, Socket.IO, chat | 1 per release color (see section 12) |
-| `worker` | Session analysis (LLM), sending email | 1 to 4, set by the scaler |
-| `scheduler` | Timers: alerts, chat time-outs, reviews, reminders, check-ins. Runs inside `api` (`lib/timers.js`) until T23 moves it to its own process. | Exactly 1 |
-| `scaler` | Watches queue length, changes the worker count | Exactly 1 |
+| `api` | HTTP routes, Socket.IO, chat, and the timers (`lib/timers.js`): alerts, chat time-outs, reviews, reminders, check-ins | 1 |
+| `worker` | Session analysis (LLM), sending email | 1 |
 
 Why separate processes:
 
 - The LLM call is slow. It must not block the API.
-- Timers must keep running even when nobody uses the app.
-- Only the worker count needs to grow. The API stays small.
+- The worker can be restarted without stopping the website.
 
 ---
 
@@ -107,7 +98,7 @@ server/
     cache.js                 small in-memory cache with time limit
     queue.js                 RabbitMQ connect, publish, consume
     alerts.js                create, send, acknowledge, escalate alerts
-    timers.js                every-minute timers (in the server until T23)
+    timers.js                every-minute timers, run inside the server
     mailer.js                send email through SMTP
   llm/
     client.js                provider call, BAA check
@@ -121,21 +112,14 @@ server/
   worker/index.js            worker process entry
   worker/jobs/sessionAnalysis.js
   worker/jobs/sendEmail.js
-  scheduler/index.js         own timer process, from T23 (before: lib/timers.js)
-  scaler/index.js            scaler process entry
   scripts/backfillStartAt.js one-time fix for old bookings
   test/*.test.js             unit tests (node --test)
-  ecosystem.config.cjs       PM2 process list
 
 client/src/
   api/care.js                calls for the new routes, same style as api/api.js
   lib/socket.js              one Socket.IO connection
   components/care/           new shared parts, e.g. CrisisBanner.jsx (section 10)
   Pages/                     new pages sit next to the old ones (section 10)
-
-deploy/
-  nginx.conf                 routes traffic to the live color
-  deploy.js                  blue/green release and rollback
 
 client/cypress/              browser tests (last step)
 ```
@@ -152,8 +136,6 @@ client/cypress/              browser tests (last step)
 | server | `openai` | LLM calls |
 | server | `zod` | Check the LLM's JSON answer |
 | server | `nodemailer` | Email alerts |
-| server | `node-cron` | Scheduler timing |
-| server | `pm2` | Run and scale processes |
 | server (dev) | `autocannon` | Measure speed (p95) |
 | client | `socket.io-client` | Live chat (only the chat) |
 | client (dev) | `cypress` | Browser tests, last step |
@@ -425,7 +407,7 @@ Unique: `(patientId, weekStart)`.
 | refId | uuid | The assessment, analysis or check-in |
 | status | text | `open` / `acknowledged` |
 | stage | text | `doctor` / `doctor-resent` / `admin` |
-| nextActionAt | timestamptz | When the scheduler looks at it next |
+| nextActionAt | timestamptz | When the timers look at it next |
 | acknowledgedById | uuid → User | |
 | acknowledgedAt | timestamptz | |
 | createdAt | timestamptz | |
@@ -619,7 +601,7 @@ crisis line, and the doctor a red "High risk" tag in their list (T08).
 Two ways in, one shared function `endChat(bookingId, endedBy)`:
 
 - The doctor sends `chat:finish`.
-- The scheduler finds `approved` bookings where `endAt` has passed.
+- The timers find `approved` bookings where `endAt` has passed.
 
 `endChat` does this:
 
@@ -712,11 +694,11 @@ timers (lib/timers.js), every minute: find open alerts with nextActionAt <= now
   stage admin         -> resend to admins every 15 min until acknowledged
 ```
 
-The scheduler updates each alert with a condition on the old `stage`.
+The timers update each alert with a condition on the old `stage`.
 So one alert cannot be sent twice in the same minute.
 All timers are in PostgreSQL, so a restart loses nothing.
 
-### 8.7 Timer jobs (`lib/timers.js`, later the `scheduler` process)
+### 8.7 Timer jobs (`lib/timers.js`, inside the server)
 
 | Job | Runs | What it does |
 | --- | --- | --- |
@@ -859,26 +841,13 @@ Charts in `PatientProgress` use simple SVG lines. No chart library.
 
 ---
 
-## 12. Running in production (no Docker, nothing on AWS run by us)
+## 12. Settings
 
-The database is Supabase (section 5.0). Everything else runs on our own
-server: the Node processes with PM2, RabbitMQ and nginx.
+Deployment (production servers, PM2, nginx, releases, worker scaling) is
+out of scope (spec B8, B11). The server and the worker are started by
+hand with `npm run server` and `npm run worker`.
 
-**Put the server in the same region as the Supabase project.** Every query
-travels to the database and back. From far away that costs about 0.32 s per
-query (measured in T07a), so a request with 7 queries takes over 2 s.
-In the same region it costs a few milliseconds. The development project is
-in US East, so the production server should be in US East too (not on AWS:
-for example a VPS in a US East data centre), unless the production Supabase
-project is made in another region.
-
-### 12.1 Processes with PM2
-
-`server/ecosystem.config.cjs` lists: `api-blue` (port 8081),
-`api-green` (port 8082), `worker`, `scheduler`, `scaler`.
-PM2 restarts any process that crashes.
-
-### 12.2 Settings
+### 12.1 Settings
 
 All settings live in `server/.env`. It is never committed.
 `server/.env.example` lists every key with a fake value.
@@ -891,58 +860,16 @@ DATA_ENCRYPTION_KEY
 LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BAA_SIGNED
 SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
 APPOINTMENT_MINUTES=60
-WORKER_MIN=1, WORKER_MAX=4, JOBS_PER_WORKER=5
 ```
 
 `config/env.js` checks the keys each process needs.
 A missing key stops the process with a clear message.
 
-### 12.3 Worker scaling by queue length
-
-The `scaler` checks the `analysis.session` queue every 30 seconds.
-
-```
-wanted = ceil(waiting jobs / JOBS_PER_WORKER), kept between WORKER_MIN and WORKER_MAX
-```
-
-If `wanted` changes, it calls PM2 to set the worker count.
-It waits 2 minutes between changes, so the count does not jump around.
-Why queue length and not CPU: the worker mostly waits for the LLM,
-so its CPU stays low even when it is busy.
-
-### 12.4 Blue/green release with rollback
-
-nginx sits in front. It sends traffic to one color: blue or green.
-
-`deploy/deploy.js` does this:
-
-1. Find the idle color.
-2. Put the new release in that color's folder. Run `npm ci`.
-3. Run `npx prisma migrate deploy` to apply new table changes.
-4. Start or reload that color's `api` in PM2.
-5. Call its `/health` until it is fine. Give up after 60 seconds.
-6. Point nginx at the new color and reload nginx.
-7. Reload `worker`, `scheduler` and `scaler` from the new folder.
-   Queued jobs wait in RabbitMQ, so none are lost.
-8. Watch `/health` for 5 minutes.
-9. If it fails: point nginx back to the old color, reload the old
-   worker and scheduler, and print what went wrong.
-
-The old color stays running until the next release, so rollback is instant.
-
-Blue and green share one database. So a migration must work with both the
-old and the new code. We add new columns first. We remove old columns only
-in a later release, when no running code uses them.
-nginx passes the WebSocket upgrade headers, so Socket.IO works.
-Open chats reconnect by themselves after a switch.
-
----
-
 ## 13. Testing
 
 | Kind | Tool | What |
 | --- | --- | --- |
-| Unit | `node --test` | scoring, risk, crypto, redact, alert timers, scaler math |
+| Unit | `node --test` | scoring, risk, crypto, redact, alert timers |
 | API check | manual `curl` or a REST client, listed in each task | Routes and role checks |
 | Regression | manual list from `spec.md` rule A1 | After every step |
 | Speed | `autocannon` | Before and after section 11 |
@@ -968,4 +895,4 @@ development Supabase project, never production.
 | Too many database connections | The app uses the transaction pooler (port 6543), which allows many connections. Each process keeps a small pool (at most 5). Migrations use the session pooler (limit 15). |
 | Encryption key lost | Old data cannot be read. Keep a backup of the key outside the server. |
 | Time zone mistakes | Store UTC. Show local time in the browser. A full fix is out of scope. |
-| Two timer runs at once (e.g. blue and green servers) | Until T23 the timers run inside the server. Updates use conditions, so double runs do no harm. T23 moves them to one `scheduler` process. |
+| Two timer runs at once | The timers run inside the one server. Updates use conditions, so a double run does no harm. Run only one server. |
