@@ -1,4 +1,5 @@
 import prisma from "../lib/db.js";
+import { clearDoctorCache } from "../lib/cache.js";
 import { legacyUser, legacyDoctor } from "../lib/legacyShape.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 
@@ -76,6 +77,8 @@ export const changeAccountStatus = async (req, res) => {
         },
       }),
     ]);
+    //The doctors list may have changed (T22)
+    clearDoctorCache();
 
     //Success res
     return res.status(201).json({

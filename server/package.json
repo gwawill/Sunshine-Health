@@ -45,6 +45,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "autocannon": "^9.0.0",
     "prisma": "^7.10.1",
     "socket.io-client": "^4.8.4"
   }

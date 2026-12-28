@@ -67,6 +67,40 @@ Welcome to Sunshine Health! This is a Doctor Appointment Booking App designed to
    npm start
 
 
+## Speed
+
+These are real runs from task T22, on 2026-12-27. They are not a promise
+for production.
+
+How: `autocannon`, 5 connections for 20 seconds per route, against a local
+server. The database is the Supabase development project in US East, far
+from the test PC, so each database call costs about 0.32 s. The test data
+was one doctor with 10 bookings. "p95" means 95 of 100 requests were
+faster than this.
+
+| Route | DB calls per request, before → after | p95 before | p95 after |
+| --- | --- | --- | --- |
+| `GET /auth/getAllApprovedDoctors` | 1 → 0 (cached) | 343 ms | 1 ms |
+| `POST /doctor/getDoctorById` | 1 → 0 (cached) | 339 ms | 2 ms |
+| `GET /auth/user-appointments` | 4 → 1 | 1924 ms | 754 ms |
+| `GET /doctor/doctor-appointments` | 6 → 2 | 2854 ms | 1070 ms |
+
+What changed:
+
+- `lib/cache.js` keeps the approved doctors list and each doctor for
+  60 seconds. Any change to a doctor clears it at once (in that process).
+- Prisma's `relationJoins` loads a booking with its doctor, patient and
+  scores in one query, instead of one query each.
+- The doctor's list finds bookings through the doctor's user id, so it no
+  longer looks up the doctor first.
+- Indexes: `EXPLAIN ANALYZE` showed every query already has the index it
+  needs (added in earlier tasks). The tables are tiny in development, so
+  the time is all network. No new index was added.
+
+Most of the remaining time is the trip to the database. In production, put
+the server in the same region as the database (see `spec/design.md`, 12).
+
+
 ## Contributing
 
 Contributions are welcome! If you'd like to contribute to Sunshine Health, please follow these steps:

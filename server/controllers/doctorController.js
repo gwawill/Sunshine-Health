@@ -1,4 +1,5 @@
 import prisma from "../lib/db.js";
+import cache, { DOCTOR_KEYS, clearDoctorCache } from "../lib/cache.js";
 import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
@@ -83,6 +84,7 @@ export const updateDoctorProfile = async (req, res) => {
       where: { id: existing.id },
       data: readProfileUpdate(req.body),
     });
+    clearDoctorCache();
 
     //Success res
     return res.status(201).json({
@@ -102,9 +104,11 @@ export const updateDoctorProfile = async (req, res) => {
 //************** GET DOCTOR BY ID *************/
 export const getDoctorById = async (req, res) => {
   try {
-    const doctor = await prisma.doctor.findUnique({
-      where: { id: req.body.doctorId },
-    });
+    //Cached for 60 seconds (T22). Cleared when any doctor changes.
+    const doctorId = String(req.body.doctorId ?? "");
+    const doctor = await cache.remember(DOCTOR_KEYS.byId(doctorId), () =>
+      prisma.doctor.findUnique({ where: { id: doctorId } })
+    );
     //Validation
     if (!doctor) {
       return res.status(404).json({
@@ -131,21 +135,15 @@ export const getDoctorById = async (req, res) => {
 // ******** GET DOCTOR APPOINTMENTS *****************/
 export const getDoctorAppointments = async (req, res) => {
   try {
-    //Get doctor
-    const doctor = await prisma.doctor.findUnique({
-      where: { userId: req.body.userId },
-    });
-    if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: "Doctor not found!",
-      });
-    }
-
-    //Get appointments
+    //Get appointments, found through the doctor's user id. This saves one
+    //database call per request (T22); the doctor is only looked up when
+    //the list is empty, to give the right message.
     const doctorAppointments = await prisma.booking.findMany({
       //An unconfirmed referral is not shown until the patient confirms it (T19).
-      where: { doctorId: doctor.id, OR: [{ referralConfirmed: null }, { referralConfirmed: true }] },
+      where: {
+        doctor: { userId: req.body.userId },
+        OR: [{ referralConfirmed: null }, { referralConfirmed: true }],
+      },
       include: {
         doctor: true,
         user: true,
@@ -155,6 +153,16 @@ export const getDoctorAppointments = async (req, res) => {
       orderBy: { createdAt: "asc" },
     });
     if (doctorAppointments.length === 0) {
+      const doctor = await prisma.doctor.findUnique({
+        where: { userId: req.body.userId },
+        select: { id: true },
+      });
+      if (!doctor) {
+        return res.status(404).json({
+          success: false,
+          message: "Doctor not found!",
+        });
+      }
       return res.status(404).json({
         success: false,
         message: "No appointments found!",

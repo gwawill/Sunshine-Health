@@ -12,6 +12,7 @@ import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
 import { passwordProblem, hashPassword } from "../lib/password.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 import { needsQuestions } from "../lib/nextVisit.js";
+import cache, { DOCTOR_KEYS, clearDoctorCache } from "../lib/cache.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -231,6 +232,7 @@ export const applyDoctor = async (req, res, next) => {
     const newDoctor = await prisma.doctor.create({
       data: { ...data, userId },
     });
+    clearDoctorCache();
 
     //Push notification to every admin
     const admins = await prisma.user.findMany({
@@ -316,10 +318,13 @@ export const deleteAllSeenNotifications = async (req, res, next) => {
 //************** GET ALL APPROVED DOCTORS ***********/
 export const getAllApprovedDoctors = async (req, res) => {
   try {
-    const doctors = await prisma.doctor.findMany({
-      where: { status: "approved" },
-      orderBy: { createdAt: "asc" },
-    });
+    //Cached for 60 seconds (T22). Cleared when any doctor changes.
+    const doctors = await cache.remember(DOCTOR_KEYS.approvedList, () =>
+      prisma.doctor.findMany({
+        where: { status: "approved" },
+        orderBy: { createdAt: "asc" },
+      })
+    );
 
     //success res
     return res.status(200).json({

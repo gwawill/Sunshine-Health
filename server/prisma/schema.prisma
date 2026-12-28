@@ -8,6 +8,7 @@ generator client {
   // Node runs the generated TypeScript files directly,
   // so imports inside them must end in ".ts".
   importFileExtension = "ts"
+  previewFeatures     = ["relationJoins"]
 }
 
 datasource db {
