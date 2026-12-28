@@ -227,7 +227,7 @@ const ApplyDoctor = () => {
                   },
                 ]}
               >
-                <TimePicker.RangePicker style={{ width: "100%" }} />
+                <TimePicker.RangePicker style={{ width: "100%" }} format="HH:mm" />
               </Form.Item>
             </Col>
           </Row>
