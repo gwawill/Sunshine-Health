@@ -64,6 +64,32 @@ const loadLegacyUser = async (userId) => {
   return user ? legacyUser(user, user.notifications) : null;
 };
 
+//*************** MARK ONE NOTIFICATION AS SEEN **********/
+// POST /auth/notifications/:id/seen. Only the user's own notification.
+// Answers with the user in the old shape, so the bell count updates.
+export const markNotificationSeen = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const notification = UUID_PATTERN.test(String(id))
+      ? await prisma.notification.findUnique({ where: { id }, select: { userId: true, seen: true } })
+      : null;
+    // Same answer for "not found" and "not yours".
+    if (!notification || notification.userId !== req.userId) {
+      return res.status(404).json({ success: false, message: "Notification not found." });
+    }
+    if (!notification.seen) {
+      await prisma.notification.update({ where: { id }, data: { seen: true } });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Notification marked as seen.",
+      data: await loadLegacyUser(req.userId),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: "Internal Server Error!", error: err.message });
+  }
+};
+
 //*************** USER REGISTER **********/
 export const register = async (req, res, next) => {
   try {

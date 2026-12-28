@@ -361,3 +361,14 @@ export const updateAppointmentStatus = async (data) => {
     throw err;
   }
 };
+
+// ********** MARK ONE NOTIFICATION AS SEEN ***********/
+// Returns the user (with the notification lists), so the bell count updates.
+export const markNotificationSeen = async (notificationId) => {
+  const response = await axios.post(
+    `/auth/notifications/${notificationId}/seen`,
+    {},
+    { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+  );
+  return response.data;
+};

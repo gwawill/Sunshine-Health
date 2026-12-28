@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { getUserInfo } from "../../api/api";
 import { setUser } from "../../redux/userSlice";
@@ -10,13 +10,14 @@ const ProtectedRoute = (props) => {
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  //Fetch user
-  const fetchUser = async () => {
+  //Fetch user. quiet: no loading spinner (used when the user is already shown).
+  const fetchUser = async (quiet = false) => {
     try {
-      dispatch(showLoading());
+      if (!quiet) dispatch(showLoading());
       const res = await getUserInfo();
-      dispatch(hideLoading());
+      if (!quiet) dispatch(hideLoading());
       if (res.success) {
         dispatch(setUser(res.data));
       } else {
@@ -24,7 +25,10 @@ const ProtectedRoute = (props) => {
         navigate("/login");
       }
     } catch (err) {
-      dispatch(hideLoading());
+      if (!quiet) dispatch(hideLoading());
+      // A quiet reload that fails for another reason (e.g. the network)
+      // keeps the user signed in. Only "not logged in" (401) logs out.
+      if (quiet && err.response?.status !== 401) return;
       localStorage.clear();
       navigate("/login");
     }
@@ -36,6 +40,12 @@ const ProtectedRoute = (props) => {
       fetchUser();
     }
   }, [user]);
+
+  // Notifications show when a page loads (spec B10): load the user again,
+  // quietly, each time another page opens, so the bell count is up to date.
+  useEffect(() => {
+    if (user) fetchUser(true);
+  }, [location.pathname]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   if (localStorage.getItem("token")) {

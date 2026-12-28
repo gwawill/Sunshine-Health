@@ -7,6 +7,7 @@ import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import {
   deleteAllSeenNotifications,
   markAllNotificationsAsSeen,
+  markNotificationSeen,
 } from "../api/api";
 import { setUser } from "../redux/userSlice";
 import toast from "react-hot-toast";
@@ -31,7 +32,7 @@ const NoteList = ({ notes, unread, onOpen }) =>
       {notes.map((n, index) => {
         const [icon, tone] = iconOf(n.type);
         return (
-          <div key={index} className="sh-note" role="button" tabIndex={0} onClick={() => onOpen(n)} onKeyDown={(e) => e.key === "Enter" && onOpen(n)}>
+          <div key={n.id ?? index} className="sh-note" role="button" tabIndex={0} onClick={() => onOpen(n)} onKeyDown={(e) => e.key === "Enter" && onOpen(n)}>
             {unread ? <span className="sh-unread"></span> : <span style={{ width: 8 }}></span>}
             <div className={`sh-ico sh-i-${tone}`}>
               <i className={icon}></i>
@@ -80,6 +81,21 @@ const Notification = () => {
     }
   };
 
+  // Opening an unread notification marks it as read first (the bell
+  // count goes down by one), then goes to its page.
+  const openNotification = async (n, unread) => {
+    if (unread && n.id) {
+      try {
+        const response = await markNotificationSeen(n.id);
+        dispatch(setUser(response.data));
+      } catch (err) {
+        // Still open the page; the notification stays unread.
+        console.log(err);
+      }
+    }
+    if (n.onClickPath) navigate(n.onClickPath);
+  };
+
   const unseen = user?.unSeenNotifications ?? [];
   const seen = user?.seenNotifications ?? [];
 
@@ -112,7 +128,7 @@ const Notification = () => {
         style={{ width: "max-content", borderRadius: 999, padding: 4 }}
       />
       <Card>
-        <NoteList notes={tab === "unseen" ? unseen : seen} unread={tab === "unseen"} onOpen={(n) => navigate(n.onClickPath)} />
+        <NoteList notes={tab === "unseen" ? unseen : seen} unread={tab === "unseen"} onOpen={(n) => openNotification(n, tab === "unseen")} />
       </Card>
     </Layout>
   );

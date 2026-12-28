@@ -45,11 +45,11 @@ test("legacyUser splits notifications into the two old arrays, oldest first", ()
   ];
   const out = legacyUser(user, notes);
   assert.deepEqual(out.unSeenNotifications, [
-    { type: "a", message: "first", data: { k: 1 }, onClickPath: undefined },
-    { type: "b", message: "second", data: undefined, onClickPath: "/x" },
+    { id: undefined, type: "a", message: "first", data: { k: 1 }, onClickPath: undefined },
+    { id: undefined, type: "b", message: "second", data: undefined, onClickPath: "/x" },
   ]);
   assert.deepEqual(out.seenNotifications, [
-    { type: "c", message: "old", data: undefined, onClickPath: "/y" },
+    { id: undefined, type: "c", message: "old", data: undefined, onClickPath: "/y" },
   ]);
 });
 

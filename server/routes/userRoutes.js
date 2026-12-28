@@ -5,6 +5,7 @@ import {
   getUserInfo,
   applyDoctor,
   markAllNotificationsAsSeen,
+  markNotificationSeen,
   deleteAllSeenNotifications,
   getAllApprovedDoctors,
   bookingAppointment,
@@ -25,6 +26,9 @@ router.post("/login", login);
 
 //Get user info (for protected routes)
 router.post("/get-user-info", authMiddleware, getUserInfo);
+
+//Mark one notification as seen (when the user opens it)
+router.post("/notifications/:id/seen", authMiddleware, markNotificationSeen);
 
 //Apply Doctor (Doctor is now a user so the routes added in user routes)
 router.post("/apply-doctor", authMiddleware, applyDoctor);

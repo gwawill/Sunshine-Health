@@ -9,6 +9,8 @@ export const withId = (row) => (row ? { ...row, _id: row.id } : row);
 
 // One notification in the old shape.
 const oldNotification = (n) => ({
+  // The id lets the website mark one notification as read.
+  id: n.id,
   type: n.type,
   message: n.message,
   data: n.data ?? undefined,
