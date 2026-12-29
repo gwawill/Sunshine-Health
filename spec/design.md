@@ -473,7 +473,9 @@ stateDiagram-v2
 
 - A follow-up booked by the doctor starts at `approved`.
 - A referral starts at `pending`, with no time yet. The patient picks
-  the time when they confirm it (spec B16).
+  the time when they confirm it (spec B16). While it waits, the patient
+  gets daily reminders for 7 days, the doctor is told after 3 days, and
+  the doctor can cancel it (spec B17).
 
 ---
 
@@ -765,6 +767,7 @@ Old routes keep their paths and answers.
 | `POST /care/bookings/:id/follow-up` | doctor (own) | Book the next visit |
 | `POST /care/bookings/:id/referral` | doctor (own) | Refer to another doctor (`doctorId` only, no time) |
 | `POST /care/referrals/:bookingId/confirm` | patient | Pick the time (`date`, `time`) and confirm a referral |
+| `POST /care/referrals/:bookingId/cancel` | doctor who made it | Cancel a referral that still waits for a time (spec B17) |
 
 ### 9.3 Alert routes (`/alerts`)
 

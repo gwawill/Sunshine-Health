@@ -774,6 +774,41 @@ started over. Now the patient picks the time when they confirm (spec B16).
   - Lint. Regression check.
 - Spec: Story 9. FR-022. B16.
 
+## Phase 14 — A referral that waits too long (added 2026-12-29)
+
+After T33, a referral waits for the patient to pick a time. If they never
+do, it stays `pending` forever. The patient can drop out of care without
+anyone noticing. And the first doctor cannot book a follow-up, because a
+waiting referral counts as the open next visit (spec B17).
+
+### T34 — Reminders and cancel for a waiting referral
+
+- Needs: T33
+- Do:
+  - A waiting referral: `pending`, not confirmed, no time yet. Its age
+    counts from when the doctor made it (`createdAt`).
+  - Patient reminder: from 9:00, one in-app reminder a day, for the first
+    7 days. Type `referral-reminder`. Links to their appointments.
+    No PHI, no doctor name in the text.
+  - Doctor notice: after 3 days, the referring doctor gets one in-app
+    notification: the patient has not picked a time yet. Type
+    `referral-waiting`. Links to the review page of that visit. Only once.
+  - Both run in the existing timers job (`lib/engagement.js` or a new
+    `lib/referralTimers.js`), and never send the same thing twice.
+  - Cancel: `POST /care/referrals/:bookingId/cancel`, for the doctor who
+    made the referral, only while it still waits. The booking is deleted
+    (it has no time, chat or answers yet). The patient is told. Audit
+    entry `booking.referral_cancel`.
+  - "Next visit" card: a waiting referral shows a "Cancel referral"
+    button. After it, the doctor can book a follow-up or refer again.
+- Check:
+  - Server unit tests: one reminder a day, none after 7 days, none for a
+    confirmed referral; one doctor notice after 3 days; cancel works only
+    for the referring doctor and only while waiting.
+  - A confirmed referral cannot be cancelled this way.
+  - Lint. Regression check.
+- Spec: Story 9. FR-022. B17.
+
 ---
 
 ## Order at a glance
@@ -792,6 +827,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T29 -> T30                            Phase 11: HIPAA safeguards
             -> T31 -> T32                            Phase 12: public landing page
             -> T33                                   Phase 13: patient picks the referral time
+            -> T34                                   Phase 14: a referral that waits too long
 ```
 
 We do them one by one, in this order, even where two could run side by side.

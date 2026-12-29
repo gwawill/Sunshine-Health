@@ -325,6 +325,8 @@ Acceptance:
 2. The doctor can refer the patient to another doctor by specialization.
    A `pending` booking is made with the new doctor, with no time yet.
    The patient picks the time and confirms it (B16).
+   If they do not, they get reminders, the doctor is told, and the doctor
+   can cancel the referral (B17).
 3. The new doctor sees the scores and the current plan.
    When the new doctor approves a plan, the first doctor's view of the
    patient's data stops at that moment (B12, item 1).
@@ -596,3 +598,20 @@ and the referral had to start again. Planned as T33.
    doctor still sees it only after the patient confirms, and still
    accepts or rejects it. A follow-up is still booked by the doctor with
    a date and time.
+
+## B17. Decisions (2026-12-29, a referral that waits too long)
+
+A referral waits for the patient to pick a time (B16). If they never do,
+it stays `pending` forever. Nobody notices the patient has dropped out,
+and the first doctor cannot book a follow-up. Planned as T34.
+
+1. **Remind the patient.** One in-app reminder a day, from 9:00, for the
+   first 7 days. Then no more, so it does not feel like nagging.
+2. **Tell the doctor.** After 3 days without a time, the referring doctor
+   gets one in-app notification. This is not a safety alert, so the admin
+   is not involved.
+3. **The doctor can cancel.** While the referral still waits, the
+   referring doctor can cancel it. The patient is told. Then the doctor
+   can book a follow-up or refer again.
+4. **Nothing else changes.** Once the patient picks a time, the referral
+   is a normal pending booking (B16).
