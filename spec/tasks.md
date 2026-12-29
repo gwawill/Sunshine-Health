@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-29 (later): new Phase 11 (T29 to T31, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -646,7 +646,7 @@ care only (spec B12, item 1).
 ## Phase 11 — HIPAA safeguards in the app (added 2026-12-29)
 
 BAAs cover the data at other companies. The HIPAA Security Rule also asks
-for safeguards inside our own app. Three were missing (spec B13).
+for safeguards inside our own app. Two were missing (spec B13).
 
 ### T29 — Log who opened patient data
 
@@ -683,31 +683,6 @@ for safeguards inside our own app. Three were missing (spec B13).
   - Regression check.
 - Spec: B13, item 2.
 
-### T31 — Login code by email for doctors and admins
-
-- Needs: T30
-- Do:
-  - After the right password, a doctor or admin gets a 6-digit code by
-    email instead of a token. A second step checks the code and gives the
-    token. Patients get the token at once, as today.
-  - The code: 10 minutes, 5 tries, saved only as a hash. A new code
-    replaces the old one. "Send a new code" waits 60 seconds.
-  - The email is sent straight from the server (`lib/mailer.js`), not
-    through the queue. It holds only the code.
-  - No email set up: in development, show the code in the server window;
-    anywhere else, refuse the login with a clear message.
-  - Website: a code screen after the password, for doctors and admins.
-  - Every login, code sent, wrong code and lock is written to the audit
-    log.
-  - README: how the login code works in development.
-- Check:
-  - Tests: right code logs in; wrong code 5 times locks it; an old code
-    is refused; a patient needs no code.
-  - Browser test: a doctor logs in with the code (read in the test, not
-    from a real inbox).
-  - Regression check.
-- Spec: B13, item 3.
-
 ---
 
 ## Order at a glance
@@ -723,7 +698,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T25 -> T26                            Phase 8: tests and docs
             -> T27                                   Phase 9: real provider checks
             -> T28                                   Phase 10: who sees patient data
-            -> T29 -> T30 -> T31                     Phase 11: HIPAA safeguards
+            -> T29 -> T30                            Phase 11: HIPAA safeguards
 ```
 
 We do them one by one, in this order, even where two could run side by side.
