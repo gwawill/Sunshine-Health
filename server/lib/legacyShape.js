@@ -36,8 +36,18 @@ export const legacyUser = (user, notifications) => {
   return result;
 };
 
-// A doctor in the old shape.
-export const legacyDoctor = (doctor) => withId(doctor);
+// A doctor in the old shape. The NPI check details (T27) are for the admin
+// only, so they are left out here. The NPI and license themselves are
+// public in the US, and patients may want to see them.
+export const legacyDoctor = (doctor) => {
+  if (!doctor) return doctor;
+  // eslint-disable-next-line no-unused-vars
+  const { npiCheck, npiCheckNote, npiCheckedAt, licenseWarnedFor, ...rest } = doctor;
+  return withId(rest);
+};
+
+// A doctor for the admin: everything, with the NPI check result.
+export const adminDoctor = (doctor) => withId(doctor);
 
 // A booking in the old shape, with "doctorInfo" and "userInfo" objects.
 // The booking must be loaded with its "doctor" and "user".

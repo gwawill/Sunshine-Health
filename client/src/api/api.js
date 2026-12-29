@@ -372,3 +372,24 @@ export const markNotificationSeen = async (notificationId) => {
   );
   return response.data;
 };
+
+// ********** ADMIN: CHECK A DOCTOR'S NPI AGAIN (T27) ***********/
+export const recheckDoctorNpi = async (doctorId) => {
+  const response = await axios.post(
+    `/admin/doctors/${doctorId}/check-npi`,
+    {},
+    { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+  );
+  return response.data;
+};
+
+// ********** DOCTOR: ENTER A NEW LICENSE EXPIRY DATE (T27) ***********/
+// licenseExpiresAt: "YYYY-MM-DD"
+export const renewLicense = async (licenseExpiresAt) => {
+  const response = await axios.post(
+    "/doctor/renew-license",
+    { licenseExpiresAt },
+    { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+  );
+  return response.data;
+};

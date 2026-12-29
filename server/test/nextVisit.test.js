@@ -127,3 +127,19 @@ test("fresh answers are attached only if still valid at the visit", async () => 
   const old = fakeDb({ booking: { status: "approved", startAt: inDays(20).toDate() }, assessment: { id: "x", validUntil: inDays(14).toDate() } });
   await assert.rejects(attachAssessment({ db: old.db, bookingId: SRC, patientId: "pat", assessmentId: "33333333-3333-4333-8333-333333333333", clock }), /too old/);
 });
+
+test("an expired license blocks a follow-up and a referral (T27)", async () => {
+  const expired = moment(NOW).subtract(1, "day").toDate();
+  let { state, db } = fakeDb({ source: { doctor: { userId: "u-doc1", firstName: "A", lastName: "One", licenseExpiresAt: expired } } });
+  await assert.rejects(bookFollowUp({ db, bookingId: SRC, doctorUserId: "u-doc1", body: slot, clock }), (e) => e.status === 409 && /license has expired/.test(e.message));
+  assert.equal(state.created.length, 0);
+
+  ({ state, db } = fakeDb({ target: { licenseExpiresAt: expired } }));
+  await assert.rejects(referPatient({ db, bookingId: SRC, doctorUserId: "u-doc1", body: { ...slot, doctorId: DOC2 }, clock }), (e) => e.status === 422 && /cannot take new bookings/.test(e.message));
+  assert.equal(state.created.length, 0);
+
+  // On the last day the license still counts.
+  ({ state, db } = fakeDb({ target: { licenseExpiresAt: moment(NOW).startOf("day").toDate() } }));
+  await referPatient({ db, bookingId: SRC, doctorUserId: "u-doc1", body: { ...slot, doctorId: DOC2 }, clock });
+  assert.equal(state.created.length, 1);
+});

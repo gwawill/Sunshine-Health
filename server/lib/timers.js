@@ -14,6 +14,7 @@ import { endChat } from "./chatEnd.js";
 import { requeueStuckAnalyses } from "./analysisStart.js";
 import { runAlertTimers, runReviewDeadlines } from "./alertTimers.js";
 import { runEngagement } from "./engagement.js";
+import { runLicenseWarnings } from "./licenseTimers.js";
 
 // How often the timers run. Default: every minute.
 export const timerIntervalMs = (env = process.env) => {
@@ -68,6 +69,7 @@ export const startTimers = (intervalMs = timerIntervalMs()) => {
     makeGuardedJob("alert timers", () => runAlertTimers()),
     makeGuardedJob("review deadlines", () => runReviewDeadlines()),
     makeGuardedJob("reminders and check-ins", () => runEngagement()),
+    makeGuardedJob("license expiry warnings", () => runLicenseWarnings()),
   ];
   const runAll = () => jobs.forEach((job) => job());
   const handle = setInterval(runAll, intervalMs);

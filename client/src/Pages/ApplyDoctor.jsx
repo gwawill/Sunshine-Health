@@ -1,4 +1,5 @@
-import { Button, Col, Form, Input, InputNumber, Row, TimePicker } from "antd";
+import { Button, Col, DatePicker, Form, Input, InputNumber, Row, Select, TimePicker } from "antd";
+import { LICENSE_TYPES, US_STATES, npiCheckDigitOk, notAfterTodayUtc } from "../utils/provider";
 import React from "react";
 import Layout from "../components/Layout";
 import { useDispatch, useSelector } from "react-redux";
@@ -20,6 +21,7 @@ const ApplyDoctor = () => {
     const userId = user._id;
     const data = { ...values, userId };
     data.timings = values.timings.map((time) => time.format("HH:mm"));
+    data.licenseExpiresAt = values.licenseExpiresAt.format("YYYY-MM-DD");
     try {
       dispatch(showLoading());
       await applyDoctorAccount(data);
@@ -28,7 +30,7 @@ const ApplyDoctor = () => {
       navigate("/");
     } catch (err) {
       dispatch(hideLoading());
-      toast.error(err.response.data.message);
+      toast.error(err.response?.data?.message || "Could not send your application.");
     }
   };
 
@@ -134,6 +136,73 @@ const ApplyDoctor = () => {
             </Col>
           </Row>
 </div>
+          {/* Proof of a real licensed provider (T27). The server checks the
+              NPI against the public NPI Registry; the admin checks the license. */}
+          <div className="sh-card" style={{ marginTop: 18 }}>
+            <div className="sh-card-h">
+              <div className="sh-ico sh-i-gold">
+                <i className="ri-shield-check-line"></i>
+              </div>
+              <div>
+                <h3>License and NPI</h3>
+                <span className="sh-sub">We check your NPI with the public NPI Registry. The admin checks your license with your state board.</span>
+              </div>
+            </div>
+            <Row gutter={10}>
+              <Col span={8} xs={24} sm={24} lg={8}>
+                <Form.Item
+                  label="NPI (10 digits)"
+                  name="npi"
+                  extra="Your National Provider Identifier."
+                  rules={[
+                    { required: true, message: "Please enter your NPI!" },
+                    {
+                      validator: (_, value) =>
+                        !value || npiCheckDigitOk(String(value).replace(/\s/g, ""))
+                          ? Promise.resolve()
+                          : Promise.reject(new Error("This NPI is not valid. Please check the number.")),
+                    },
+                  ]}
+                >
+                  <Input inputMode="numeric" maxLength={12} placeholder="1234567893" />
+                </Form.Item>
+              </Col>
+              <Col span={8} xs={24} sm={24} lg={8}>
+                <Form.Item label="License type" name="licenseType" rules={[{ required: true, message: "Please pick your license type!" }]}>
+                  <Select
+                    placeholder="Pick your license type"
+                    options={Object.entries(LICENSE_TYPES).map(([value, label]) => ({ value, label }))}
+                  />
+                </Form.Item>
+              </Col>
+              <Col span={8} xs={24} sm={24} lg={8}>
+                <Form.Item label="License state" name="licenseState" rules={[{ required: true, message: "Please pick the state of your license!" }]}>
+                  <Select showSearch placeholder="For example NY" options={US_STATES.map((s) => ({ value: s, label: s }))} />
+                </Form.Item>
+              </Col>
+              <Col span={8} xs={24} sm={24} lg={8}>
+                <Form.Item
+                  label="License number"
+                  name="licenseNumber"
+                  rules={[
+                    { required: true, message: "Please enter your license number!" },
+                    { pattern: /^[A-Za-z0-9][A-Za-z0-9 .\-/]{1,29}$/, message: "Letters and numbers only, please." },
+                  ]}
+                >
+                  <Input placeholder="As written on your license" />
+                </Form.Item>
+              </Col>
+              <Col span={8} xs={24} sm={24} lg={8}>
+                <Form.Item label="License expires on" name="licenseExpiresAt" rules={[{ required: true, message: "Please enter the date your license expires!" }]}>
+                  <DatePicker
+                    style={{ width: "100%" }}
+                    format="DD-MM-YYYY"
+                    disabledDate={notAfterTodayUtc}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </div>
 <div className="sh-card" style={{ marginTop: 18 }}>
 <div className="sh-card-h"><div className="sh-ico sh-i-teal"><i className="ri-stethoscope-line"></i></div><h3>Professional information</h3></div>
           <Row gutter={10}>

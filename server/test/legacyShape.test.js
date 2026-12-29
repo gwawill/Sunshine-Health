@@ -4,6 +4,7 @@ import {
   withId,
   legacyUser,
   legacyDoctor,
+  adminDoctor,
   legacyBooking,
 } from "../lib/legacyShape.js";
 
@@ -82,4 +83,13 @@ test("legacyBooking builds doctorInfo and userInfo and hides the password", () =
   assert.equal(out.userInfo.password, undefined);
   assert.equal(out.doctor, undefined);
   assert.equal(out.user, undefined);
+});
+
+test("legacyDoctor hides the NPI check details; adminDoctor keeps them (T27)", () => {
+  const row = { id: "d1", npi: "1999999992", licenseState: "NY", npiCheck: "match", npiCheckNote: "ok", npiCheckedAt: new Date(), licenseWarnedFor: null };
+  const pub = legacyDoctor(row);
+  assert.equal(pub.npi, "1999999992", "the NPI itself is public");
+  for (const key of ["npiCheck", "npiCheckNote", "npiCheckedAt", "licenseWarnedFor"]) assert.ok(!(key in pub), key);
+  assert.equal(adminDoctor(row).npiCheck, "match");
+  assert.equal(adminDoctor(row)._id, "d1");
 });

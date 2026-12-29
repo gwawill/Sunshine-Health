@@ -5,6 +5,7 @@ import {
   getAllUser,
   getAllDoctor,
   changeAccountStatus,
+  recheckDoctorNpi,
 } from "../controllers/adminController.js";
 import {
   getStats,
@@ -29,6 +30,9 @@ router.get("/getAllDoctors", getAllDoctor);
 
 //Account Status Change
 router.post("/changeAccountStatus", changeAccountStatus);
+
+//Check a doctor's NPI again (T27)
+router.post("/doctors/:id/check-npi", recheckDoctorNpi);
 
 //Safety dashboard (T20)
 router.get("/safety/stats", getStats);

@@ -22,7 +22,8 @@ This list replaces the old 15-step plan.
 Run the app and check that these still work:
 
 1. Register and log in.
-2. Apply as a doctor. The admin approves it.
+2. Apply as a doctor, with an NPI and a state license. The admin sees
+   the NPI check result and approves it.
 3. Check availability and book an appointment.
 4. The doctor accepts and rejects an appointment.
 5. Notifications: see them, mark as seen, delete seen.

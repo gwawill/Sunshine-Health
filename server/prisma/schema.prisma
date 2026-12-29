@@ -57,6 +57,24 @@ model Doctor {
   timings            String[]
   // pending / approved / rejected
   status             String            @default("pending")
+  // ---- Added in T27: proof that this is a real licensed provider. ----
+  // Optional, so doctors from before T27 still load. New applications
+  // must give all of them (lib/providerCheck.js).
+  // NPI: the public 10-digit US provider number. One account per NPI.
+  npi                String?           @unique
+  // psychiatrist / psychologist / lcsw / lpc / lmft / pmhnp
+  licenseType        String?
+  // Two letters, for example "NY".
+  licenseState       String?
+  licenseNumber      String?
+  licenseExpiresAt   DateTime?         @db.Date
+  // The NPI Registry check: match / mismatch / not-found / error
+  npiCheck           String?
+  // Why, in plain words, for the admin.
+  npiCheckNote       String?
+  npiCheckedAt       DateTime?         @db.Timestamptz
+  // The expiry date we already sent the 30-day warning for.
+  licenseWarnedFor   DateTime?         @db.Date
   createdAt          DateTime          @default(now()) @db.Timestamptz
   updatedAt          DateTime          @updatedAt @db.Timestamptz
   bookings           Booking[]

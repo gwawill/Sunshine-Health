@@ -13,6 +13,7 @@ import { passwordProblem, hashPassword } from "../lib/password.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 import { needsQuestions } from "../lib/nextVisit.js";
 import cache, { DOCTOR_KEYS, clearDoctorCache } from "../lib/cache.js";
+import { readProviderForm, checkNpi, ProviderError, bookableDoctorWhere, licenseExpired } from "../lib/providerCheck.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -244,6 +245,17 @@ export const applyDoctor = async (req, res, next) => {
       });
     }
 
+    //Proof of a real licensed provider: NPI and state license (T27)
+    let provider;
+    try {
+      provider = readProviderForm(req.body);
+    } catch (err) {
+      if (err instanceof ProviderError) {
+        return res.status(422).json({ message: err.message, success: false });
+      }
+      throw err;
+    }
+
     //One doctor application per user
     const userId = req.body.userId;
     const existing = await prisma.doctor.findUnique({ where: { userId } });
@@ -254,10 +266,32 @@ export const applyDoctor = async (req, res, next) => {
       });
     }
 
+    //One account per NPI
+    const npiUsed = await prisma.doctor.findUnique({ where: { npi: provider.npi }, select: { id: true } });
+    if (npiUsed) {
+      return res.status(400).json({
+        message: "This NPI is already used by another account.",
+        success: false,
+      });
+    }
+
+    //Ask the public NPI Registry. Never fails: a problem is saved as "error"
+    //and the admin can check again.
+    const check = await checkNpi({ ...provider, lastName: data.lastName });
+
     //Add doctor
-    const newDoctor = await prisma.doctor.create({
-      data: { ...data, userId },
-    });
+    let newDoctor;
+    try {
+      newDoctor = await prisma.doctor.create({
+        data: { ...data, ...provider, ...check, userId },
+      });
+    } catch (err) {
+      //P2002: the same NPI was saved a moment ago by another request.
+      if (err?.code === "P2002") {
+        return res.status(400).json({ message: "This NPI is already used by another account.", success: false });
+      }
+      throw err;
+    }
     clearDoctorCache();
 
     //Push notification to every admin
@@ -346,8 +380,9 @@ export const getAllApprovedDoctors = async (req, res) => {
   try {
     //Cached for 60 seconds (T22). Cleared when any doctor changes.
     const doctors = await cache.remember(DOCTOR_KEYS.approvedList, () =>
+      //Approved, and the license has not expired (T27)
       prisma.doctor.findMany({
-        where: { status: "approved" },
+        where: bookableDoctorWhere(),
         orderBy: { createdAt: "asc" },
       })
     );
@@ -356,7 +391,8 @@ export const getAllApprovedDoctors = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Doctor list fetched successfully!",
-      data: doctors.map(legacyDoctor),
+      //A license can expire while the list is cached, so check again here.
+      data: doctors.filter((d) => !licenseExpired(d)).map(legacyDoctor),
     });
   } catch (err) {
     return res.status(500).json({
@@ -418,6 +454,14 @@ export const bookingAppointment = async (req, res) => {
       });
     }
 
+    //Only approved doctors with a license that has not expired (T27)
+    if (doctor.status !== "approved" || licenseExpired(doctor)) {
+      return res.status(422).json({
+        success: false,
+        message: "This doctor cannot take new bookings right now.",
+      });
+    }
+
     //A doctor may book other doctors, but never themselves.
     //Otherwise they would review their own check-in and get their own alerts.
     if (doctor.userId === req.userId) {
@@ -476,6 +520,18 @@ export const bookingAppointment = async (req, res) => {
 export const bookingAvailability = async (req, res) => {
   try {
     const { doctorId, date, time } = req.body;
+
+    //Only approved doctors with a license that has not expired (T27)
+    const doctor = UUID_PATTERN.test(String(doctorId))
+      ? await prisma.doctor.findUnique({ where: { id: doctorId }, select: { status: true, licenseExpiresAt: true } })
+      : null;
+    if (!doctor || doctor.status !== "approved" || licenseExpired(doctor)) {
+      return res.status(422).json({
+        success: false,
+        message: "This doctor cannot take new bookings right now.",
+      });
+    }
+
     const isoDate = moment(date, "DD-MM-YYYY").toISOString();
     const isoTime = moment(time, "HH:mm").toISOString();
     const fromTime = moment(isoTime).subtract(1, "hours").toISOString();

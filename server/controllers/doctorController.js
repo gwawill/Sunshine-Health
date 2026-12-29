@@ -4,6 +4,8 @@ import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 import { recentTrends } from "./progressController.js";
+import { readExpiryDate, checkNpi, ProviderError } from "../lib/providerCheck.js";
+import { writeAudit } from "../lib/audit.js";
 
 // Profile fields a doctor may change. Anything else in the form is ignored.
 const PROFILE_FIELDS = [
@@ -249,5 +251,54 @@ export const updateAppointmentStatus = async (req, res) => {
       message: "Internal Server Error!",
       error: err.message,
     });
+  }
+};
+
+//************** RENEW THE LICENSE (T27) ***********/
+// Body: { licenseExpiresAt: "YYYY-MM-DD" }. The NPI and license number
+// cannot change here (they define who the doctor is). A new expiry date
+// checks the NPI again and tells the admins, who can look again.
+export const renewLicense = async (req, res) => {
+  try {
+    const doctor = await prisma.doctor.findUnique({ where: { userId: req.userId } });
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: "Doctor not found." });
+    }
+    let licenseExpiresAt;
+    try {
+      licenseExpiresAt = readExpiryDate(req.body?.licenseExpiresAt);
+    } catch (err) {
+      if (err instanceof ProviderError) return res.status(422).json({ success: false, message: err.message });
+      throw err;
+    }
+
+    const check = doctor.npi ? await checkNpi(doctor) : {};
+    const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } });
+    const name = `${doctor.firstName} ${doctor.lastName}`;
+    const [updated] = await prisma.$transaction([
+      prisma.doctor.update({
+        where: { id: doctor.id },
+        data: { licenseExpiresAt, licenseWarnedFor: null, ...check },
+      }),
+      prisma.notification.createMany({
+        data: admins.map((admin) => ({
+          userId: admin.id,
+          type: "doctor-license-renewed",
+          message: `Dr. ${name} entered a new license expiry date. Please check the license.`,
+          data: { doctorId: doctor.id, name },
+          onClickPath: NOTIFICATION_PATHS.ADMIN_DOCTORS,
+        })),
+      }),
+    ]);
+    clearDoctorCache();
+    await writeAudit({ actorId: req.userId, actorRole: "doctor", action: "doctor.license_renew", targetType: "Doctor", targetId: doctor.id });
+
+    return res.status(200).json({
+      success: true,
+      message: "Thank you. Your new expiry date is saved, and the admin has been told.",
+      data: legacyDoctor(updated),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: "Internal Server Error!" });
   }
 };

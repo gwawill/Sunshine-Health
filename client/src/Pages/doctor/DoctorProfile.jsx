@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import Layout from "../../components/Layout";
 import { useDispatch, useSelector } from "react-redux";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
-import { getDoctorInfo, updateDoctorProfile } from "../../api/api";
+import { getDoctorInfo, updateDoctorProfile, renewLicense } from "../../api/api";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Col, Form, Input, InputNumber, Row, TimePicker } from "antd";
+import { Button, Col, DatePicker, Form, Input, InputNumber, Row, TimePicker } from "antd";
+import { LICENSE_TYPES, licenseIsExpired, notAfterTodayUtc } from "../../utils/provider";
 import moment from "moment";
 import toast from "react-hot-toast";
 import { PageHeader } from "../../components/theme/Blocks";
@@ -13,6 +14,9 @@ import doctorProfilePicture from "../../Assets/photos/doctor-profile.jpg";
 const DoctorProfile = () => {
   const { user } = useSelector((state) => state.user);
   const [doctor, setDoctor] = useState(null);
+  const [newExpiry, setNewExpiry] = useState(null);
+  // The same day rule as the server (UTC).
+  const licenseExpired = licenseIsExpired(doctor?.licenseExpiresAt);
 
   const dispatch = useDispatch();
   const params = useParams();
@@ -51,6 +55,21 @@ const DoctorProfile = () => {
     } catch (err) {
       dispatch(hideLoading());
       toast.error(err.response.data.message);
+    }
+  };
+
+  // A new license expiry date, after the doctor renewed it (T27).
+  const handleRenew = async () => {
+    try {
+      dispatch(showLoading());
+      const response = await renewLicense(newExpiry.format("YYYY-MM-DD"));
+      dispatch(hideLoading());
+      setDoctor(response.data);
+      setNewExpiry(null);
+      toast.success(response.message);
+    } catch (err) {
+      dispatch(hideLoading());
+      toast.error(err.response?.data?.message || "Could not save the new date.");
     }
   };
 
@@ -283,6 +302,49 @@ Save profile
 </div>
 </div>
 </Form>
+        )}
+        {/* The license (T27). The NPI and license number define who the
+            doctor is, so only the admin can change them. The doctor can
+            enter a new expiry date after renewing. */}
+        {doctor?.npi && (
+          <div className="sh-card" style={{ marginTop: 18 }}>
+            <div className="sh-card-h">
+              <div className="sh-ico sh-i-gold">
+                <i className="ri-shield-check-line"></i>
+              </div>
+              <div>
+                <h3>License and NPI</h3>
+                <span className="sh-sub">To change your NPI or license number, please contact the admin.</span>
+              </div>
+            </div>
+            <ul className="sh-list">
+              <li>
+                <b>NPI:</b>&nbsp;{doctor.npi}
+              </li>
+              <li>
+                <b>License:</b>&nbsp;{LICENSE_TYPES[doctor.licenseType] ?? doctor.licenseType} · {doctor.licenseState} {doctor.licenseNumber}
+              </li>
+              <li>
+                <b>Expires:</b>&nbsp;
+                <span style={licenseExpired ? { color: "var(--sh-red)", fontWeight: 700 } : undefined}>
+                  {moment.utc(doctor.licenseExpiresAt).format("DD MMM YYYY")}
+                  {licenseExpired && " · expired: patients cannot book you until you enter a new date"}
+                </span>
+              </li>
+            </ul>
+            <div className="sh-actions" style={{ marginTop: 12 }}>
+              <DatePicker
+                aria-label="New expiry date"
+                placeholder="New expiry date"
+                format="DD-MM-YYYY"
+                onChange={(value) => setNewExpiry(value)}
+                disabledDate={notAfterTodayUtc}
+              />
+              <Button onClick={handleRenew} disabled={!newExpiry}>
+                Save new expiry date
+              </Button>
+            </div>
+          </div>
         )}
       </Layout>
     </>

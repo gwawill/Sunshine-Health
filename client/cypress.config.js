@@ -18,6 +18,21 @@ const PASSWORD = "secret123";
 const TEST_EMAILS = "e2e-%@test.local";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// A valid NPI (correct check digit) for one test run, unique per seed.
+// It starts with "17": the fake registry knows those. It does not know
+// NPIs starting with "18" (used for "not found" tests).
+const makeNpi = (stamp) => {
+  const first9 = `17${String(stamp).slice(-7)}`;
+  const digits = `80840${first9}`.split("").map(Number);
+  let sum = 0;
+  for (let i = digits.length - 1, double = true; i >= 0; i--, double = !double) {
+    let d = digits[i] * (double ? 2 : 1);
+    if (d > 9) d -= 9;
+    sum += d;
+  }
+  return `${first9}${(10 - (sum % 10)) % 10}`;
+};
+
 module.exports = defineConfig({
   e2e: {
     baseUrl: "http://localhost:8091",
@@ -68,8 +83,16 @@ module.exports = defineConfig({
             "POST",
             "/auth/apply-doctor",
             {
-              firstName: "Test",
-              lastName: `Doc${stamp}`,
+              // The fake NPI Registry (e2e/fake-llm.mjs) knows every NPI
+              // as a "RIVERA" with license NY 123456, so this one matches.
+              // The first name is unique, so we can find this doctor.
+              firstName: `Test${stamp}`,
+              lastName: "Rivera",
+              npi: makeNpi(stamp),
+              licenseType: "psychiatrist",
+              licenseState: "NY",
+              licenseNumber: "MD-123456",
+              licenseExpiresAt: `${new Date().getFullYear() + 2}-06-30`,
               phoneNumber: "5550100",
               website: "doc.test",
               address: "1 Test Street",
@@ -82,9 +105,20 @@ module.exports = defineConfig({
             users.doctor.token
           );
           const doctors = (await call("GET", "/admin/getAllDoctors", null, users.admin.token)).data;
-          const doctor = doctors.find((d) => d.lastName === `Doc${stamp}`);
+          const doctor = doctors.find((d) => d.firstName === `Test${stamp}`);
           await call("POST", "/admin/changeAccountStatus", { doctorId: doctor._id, status: "approved" }, users.admin.token);
-          return { users, doctorId: doctor._id, doctorName: `Test Doc${stamp}` };
+          return { users, doctorId: doctor._id, doctorUserId: doctor.userId, doctorName: `Test${stamp} Rivera` };
+        },
+
+        // Makes a test doctor's license expired yesterday (T27).
+        async "db:expireLicense"(doctorId) {
+          const { rowCount } = await db.query(
+            `UPDATE "Doctor" d SET "licenseExpiresAt" = current_date - 1
+             FROM "User" u WHERE d.id = $1 AND u.id = d."userId" AND u.email LIKE '${TEST_EMAILS}'`,
+            [doctorId]
+          );
+          if (rowCount !== 1) throw new Error("test doctor not found");
+          return null;
         },
 
         // Moves a test booking to right now, so its chat is open.

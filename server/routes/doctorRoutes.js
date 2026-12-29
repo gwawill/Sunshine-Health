@@ -7,6 +7,7 @@ import {
   getDoctorById,
   getDoctorAppointments,
   updateAppointmentStatus,
+  renewLicense,
 } from "../controllers/doctorController.js";
 
 //Router obj
@@ -17,6 +18,9 @@ router.post("/get-doctor-info", authMiddleware, getDoctorInfo);
 
 //Update doctor pofile
 router.post("/update-profile", authMiddleware, updateDoctorProfile);
+
+//Enter a new license expiry date (T27)
+router.post("/renew-license", authMiddleware, renewLicense);
 
 //Get Doctor By Id
 router.post("/getDoctorById", authMiddleware, getDoctorById);

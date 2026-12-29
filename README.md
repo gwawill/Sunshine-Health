@@ -33,7 +33,10 @@ The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
 
 ### For doctors
 
-- Apply to be a doctor. The admin approves.
+- Apply to be a doctor with an NPI and a state license. The NPI is checked
+  with the public NPI Registry. The admin approves.
+- Enter a new license expiry date after renewing. Patients cannot book a
+  doctor whose license has expired.
 - See each booking with its scores and a red "High risk" tag when needed.
   Accept or reject it.
 - Chat with the patient, then click "Finish".
@@ -45,7 +48,10 @@ The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
 
 ### For admins
 
-- Approve doctor applications. See all users and doctors.
+- Approve doctor applications. See each doctor's NPI check result, check
+  it again, and open the NPI Registry page. Get a warning 30 days before a
+  doctor's license expires.
+- See all users and doctors.
 - Safety dashboard: open alerts, late reviews, the audit log and the
   doctors' right/wrong marks.
 - Change the risk threshold. The question 9 (self-harm) rule is locked and
@@ -230,6 +236,7 @@ Without `SMTP_HOST`, emails fail but in-app alerts still work.
 | `ALERT_ADMIN_REPEAT_MINUTES` | 15 | Then remind the admins this often. |
 | `WORKER_PREFETCH` | 1 | How many jobs the worker takes at once. |
 | `QUEUE_PREFIX` | | A prefix for queue names, to keep test runs apart. |
+| `NPI_REGISTRY_URL` | `https://npiregistry.cms.hhs.gov/api/` | Where NPIs are checked. The tests use a fake one. |
 
 ### Website (`client/.env`)
 

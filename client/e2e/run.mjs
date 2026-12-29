@@ -87,7 +87,13 @@ try {
     if (build.status !== 0) throw new Error("the build failed");
   }
 
-  const common = { ...process.env, QUEUE_PREFIX: PREFIX, FRONTEND_URL: `http://localhost:${PORTS.web}` };
+  const common = {
+    ...process.env,
+    QUEUE_PREFIX: PREFIX,
+    FRONTEND_URL: `http://localhost:${PORTS.web}`,
+    // The fake NPI Registry (in fake-llm.mjs), so tests never call the real one.
+    NPI_REGISTRY_URL: `http://localhost:${PORTS.llm}/npi/`,
+  };
   start("ai", [path.join(here, "fake-llm.mjs"), String(PORTS.llm)]);
   start("api", [path.join(here, "api-server.mjs"), serverDir, String(PORTS.api)], { cwd: serverDir, env: common });
   start("worker", [path.join(serverDir, "worker/index.js")], {

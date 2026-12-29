@@ -14,6 +14,7 @@
 import moment from "moment";
 import { windowFromForm, InvalidTimeError } from "./appointmentTime.js";
 import { NOTIFICATION_PATHS } from "./notificationPaths.js";
+import { licenseExpired } from "./providerCheck.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,7 +85,7 @@ const loadSourceVisit = async (db, bookingId, doctorUserId) => {
           userId: true,
           status: true,
           doctorId: true,
-          doctor: { select: { userId: true, firstName: true, lastName: true } },
+          doctor: { select: { userId: true, firstName: true, lastName: true, licenseExpiresAt: true } },
         },
       })
     : null;
@@ -143,6 +144,10 @@ const when = (startAt) => moment(startAt).format("DD-MM-YYYY [at] HH:mm");
 // The doctor books the next visit with themselves. Starts approved.
 export const bookFollowUp = async ({ db, bookingId, doctorUserId, body, clock = () => new Date() }) => {
   const source = await loadSourceVisit(db, bookingId, doctorUserId);
+  // An expired license: no new bookings until the new date is entered (T27).
+  if (licenseExpired(source.doctor, clock())) {
+    throw new NextVisitError("Your license has expired. Please enter your new expiry date in your profile first.", 409);
+  }
   const visit = readVisitTime(body, clock());
   return saveVisit(db, {
     doctorId: source.doctorId,
@@ -165,10 +170,11 @@ export const referPatient = async ({ db, bookingId, doctorUserId, body, clock = 
   const target = isId(body?.doctorId)
     ? await db.doctor.findUnique({
         where: { id: body.doctorId },
-        select: { id: true, userId: true, status: true, firstName: true, lastName: true, specialization: true },
+        select: { id: true, userId: true, status: true, firstName: true, lastName: true, specialization: true, licenseExpiresAt: true },
       })
     : null;
   if (!target || target.status !== "approved") throw new NextVisitError("Please pick an approved doctor.", 422);
+  if (licenseExpired(target, clock())) throw new NextVisitError("This doctor cannot take new bookings right now.", 422);
   if (target.id === source.doctorId) throw new NextVisitError("To see the patient yourself, book a follow-up.", 422);
   if (target.userId === source.userId) throw new NextVisitError("A patient cannot be referred to themselves.", 422);
   const visit = readVisitTime(body, clock());

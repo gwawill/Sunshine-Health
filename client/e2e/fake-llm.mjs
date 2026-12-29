@@ -26,6 +26,27 @@ http
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
+      // A fake NPI Registry (T27), like https://npiregistry.cms.hhs.gov/api/.
+      // NPIs starting with "18" are unknown. Every other NPI is an active
+      // psychiatrist named RIVERA with license NY 123456.
+      if (req.method === "GET" && req.url.startsWith("/npi/")) {
+        const npi = new URL(req.url, "http://x").searchParams.get("number") ?? "";
+        res.writeHead(200, { "content-type": "application/json" });
+        if (npi.startsWith("18")) return res.end(JSON.stringify({ result_count: 0, results: [] }));
+        return res.end(
+          JSON.stringify({
+            result_count: 1,
+            results: [
+              {
+                number: npi,
+                enumeration_type: "NPI-1",
+                basic: { first_name: "ANA", last_name: "RIVERA", status: "A" },
+                taxonomies: [{ desc: "Psychiatry & Neurology, Psychiatry", primary: true, state: "NY", license: "123456" }],
+              },
+            ],
+          })
+        );
+      }
       if (req.method === "POST" && req.url.endsWith("/chat/completions")) {
         res.writeHead(200, { "content-type": "application/json" });
         return res.end(
