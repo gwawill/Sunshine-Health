@@ -1,95 +1,74 @@
-// Content of the public landing page (spec B14, task T31).
+// Content of the public landing page (spec B14 and B15, tasks T31 and T32).
 //
 // Two kinds of content:
 // - TRUE: what the app really does. Always shown.
-// - DEMO: made up, so the demo looks finished (reviews, doctors, numbers,
-//   the "HIPAA compliant" claim). Shown only when the website is built with
-//   REACT_APP_DEMO_CONTENT=true.
+// - DEMO: made up, so the demo looks finished (prices, numbers, reviews,
+//   access times, the "HIPAA compliant" claim). Shown only when the website
+//   is built with REACT_APP_DEMO_CONTENT=true.
 //
 // BEFORE LAUNCH: turn REACT_APP_DEMO_CONTENT off, and replace or delete
 // everything under DEMO with real, checked content.
-// Doctor and patient pictures are initials on purpose: stock photos of real
-// people may not suggest that those people use or endorse the app.
+// People are shown as initials on purpose: stock photos of real people may
+// not suggest that those people use or endorse the app.
 
 export const SHOW_DEMO = process.env.REACT_APP_DEMO_CONTENT === "true";
 
 // ---------------------------------------------------------------- TRUE ----
 
 export const HOW_IT_WORKS = [
-  {
-    icon: "ri-survey-line",
-    title: "Check in",
-    text: "Answer two short, standard questionnaires about mood and anxiety. It takes about five minutes.",
-  },
-  {
-    icon: "ri-calendar-check-line",
-    title: "Book a doctor",
-    text: "Pick a licensed doctor and a time that suits you. Your answers go to them with the booking.",
-  },
-  {
-    icon: "ri-chat-smile-3-line",
-    title: "Talk in private",
-    text: "Meet your doctor in a private chat at your booked time. The visit lasts up to 60 minutes.",
-  },
-  {
-    icon: "ri-heart-pulse-line",
-    title: "Follow your plan",
-    text: "Get a plan your doctor approved: goals, small daily tasks, warning signs and your next visit.",
-  },
+  { title: "Check in", text: "Two short, standard questionnaires about mood and anxiety. About five minutes." },
+  { title: "Book a doctor", text: "Pick a licensed doctor and a time. Your answers go to them with the booking." },
+  { title: "Talk in private", text: "Meet your doctor in a private chat at your booked time, for up to 60 minutes." },
+  { title: "Follow your plan", text: "Your doctor approves a plan: goals, daily tasks, warning signs, next visit." },
 ];
 
-export const FEATURES = [
+// The app tour: one row per screen (Assets/app-screens).
+export const TOUR = [
   {
-    icon: "ri-stethoscope-line",
-    tone: "main",
-    title: "A doctor decides, always",
-    text: "AI drafts a summary and a plan after each visit. Your doctor reads it, edits it and approves it. Nothing reaches you without them.",
+    screen: "chat",
+    kicker: "Your visit",
+    title: "A private conversation with your doctor",
+    text: "Your chat opens at your booked time, when both of you are there. Your doctor reads each message as it arrives.",
+    points: ["Private and encrypted", "Up to 60 minutes per visit", "Your doctor already knows your scores"],
   },
   {
-    icon: "ri-shield-check-line",
-    tone: "teal",
-    title: "Safety built in",
-    text: "Answers that point to a crisis show the 988 line at once and flag the booking for your doctor.",
+    screen: "review",
+    kicker: "After your visit",
+    title: "AI drafts. Your doctor decides.",
+    text: "AI writes a short summary and a draft plan. Your doctor checks every line, changes what needs changing, and approves it.",
+    points: [
+      "Your name and contact details are removed before any text goes to the AI",
+      "Scores are counted by fixed rules, never by AI",
+      "The AI never suggests medication",
+    ],
   },
   {
-    icon: "ri-task-line",
-    tone: "gold",
-    title: "Small steps every day",
-    text: "Tick off your tasks and get one gentle reminder a day, so your plan turns into habits.",
-  },
-  {
-    icon: "ri-emotion-line",
-    tone: "peach",
-    title: "Weekly check-ins",
-    text: "Tell us how your week went in a few taps. Your doctor sees how you are doing between visits.",
-  },
-  {
-    icon: "ri-line-chart-line",
-    tone: "main",
-    title: "Progress you can see",
-    text: "Your doctor follows your scores and tasks over time, so each visit starts where the last one ended.",
-  },
-  {
-    icon: "ri-capsule-line",
-    tone: "teal",
-    title: "No AI medication advice",
-    text: "The AI never suggests medication. Treatment decisions stay with your doctor.",
+    screen: "plan",
+    kicker: "Between visits",
+    title: "A plan you can follow every day",
+    text: "Small daily tasks, a weekly check-in, and the warning signs to watch for. Your doctor sees how you are doing.",
+    points: ["One gentle reminder a day", "A weekly mood check-in in a few taps", "Warning signs, written for you"],
   },
 ];
 
 export const PRIVACY_POINTS = [
-  { icon: "ri-lock-2-line", text: "Sensitive health data is encrypted in our database." },
-  { icon: "ri-user-unfollow-line", text: "Your name, email and phone are removed before any text goes to the AI." },
-  { icon: "ri-eye-line", text: "Every time a doctor opens your data, it is written to an audit log." },
-  { icon: "ri-time-line", text: "Accounts log out by themselves after 15 minutes without activity." },
-  { icon: "ri-user-heart-line", text: "Only your current doctor sees your full history." },
+  { icon: "ri-lock-2-line", title: "Encrypted", text: "Sensitive health data is encrypted in our database." },
+  { icon: "ri-user-unfollow-line", title: "No names to AI", text: "Names, emails and phone numbers are removed first." },
+  { icon: "ri-eye-line", title: "Every view logged", text: "Each time a doctor opens your data, it is recorded." },
+  { icon: "ri-time-line", title: "Auto log-out", text: "Accounts log out after 15 minutes without activity." },
+];
+
+// Shown in place of pricing when demo content is off: true facts only.
+export const WHAT_TO_EXPECT = [
+  { value: "60 min", label: "per visit, in a private chat" },
+  { value: "24 h", label: "for your doctor to review your plan after the visit" },
+  { value: "14 days", label: "your questionnaire answers stay valid" },
 ];
 
 export const DOCTOR_POINTS = [
-  "Scores and risk flags arrive with every booking.",
-  "AI drafts the visit summary and plan. You review and approve.",
-  "Track patients' check-ins, tasks and score trends in one place.",
-  "Book follow-ups or refer to a colleague in a few clicks.",
+  "Scores and risk flags arrive with every booking",
+  "AI drafts the summary and plan. You approve.",
+  "Check-ins, tasks and score trends in one place",
 ];
 
 export const FAQ = [
@@ -106,7 +85,7 @@ export const FAQ = [
     a: "After a visit, it drafts a short summary and a plan for your doctor. Your doctor changes and approves it. You only see the approved plan.",
   },
   {
-    q: "Do I need to fill in the questionnaires every time?",
+    q: "Do I fill in the questionnaires every time?",
     a: "Your answers stay valid for 14 days. After that, we ask again, so your doctor always sees how you are now.",
   },
   {
@@ -118,32 +97,42 @@ export const FAQ = [
 // ---------------------------------------------------------------- DEMO ----
 // Made up. Shown only with REACT_APP_DEMO_CONTENT=true. Remove before launch.
 
-export const DEMO_BADGES = ["HIPAA compliant", "Licensed doctors", "Doctor-approved plans"];
+export const DEMO_BADGES = ["HIPAA compliant", "Insurance accepted", "Visits within 24 hours"];
 
 export const DEMO_STATS = [
-  { value: "12,400+", label: "Check-ins completed" },
-  { value: "380+", label: "Licensed doctors" },
-  { value: "4.9 / 5", label: "Average visit rating" },
-  { value: "< 24 h", label: "From visit to approved plan" },
+  { value: "12,400+", label: "check-ins completed" },
+  { value: "380+", label: "licensed doctors" },
+  { value: "4.9 / 5", label: "average visit rating" },
+  { value: "24 h", label: "to your first visit, on average" },
 ];
 
-export const DEMO_DOCTORS = [
-  { name: "Dr. Elena Park", role: "Psychiatrist", years: 12, rating: "4.9", focus: "Depression, anxiety" },
-  { name: "Dr. Marcus Hale", role: "Clinical psychologist", years: 9, rating: "4.8", focus: "Stress, burnout" },
-  { name: "Dr. Priya Nair", role: "Psychiatrist", years: 15, rating: "5.0", focus: "Mood disorders" },
+export const DEMO_PLANS = [
+  {
+    name: "Single visit",
+    price: "$50",
+    per: "per visit",
+    text: "Try it once. Pay only for the visit you book.",
+    points: ["Questionnaires and scores", "One 60-minute chat visit", "Doctor-approved plan"],
+  },
+  {
+    name: "Monthly care",
+    price: "$129",
+    per: "per month",
+    featured: true,
+    text: "Steady support, with your doctor following your progress.",
+    points: ["Two visits a month", "Daily tasks and reminders", "Weekly check-ins seen by your doctor", "Plan updates after every visit"],
+  },
+  {
+    name: "With insurance",
+    price: "$0–30",
+    per: "typical copay",
+    text: "In network with major insurers. We check your cover first.",
+    points: ["Everything in Monthly care", "Coverage check before you book", "No surprise bills"],
+  },
 ];
 
 export const DEMO_REVIEWS = [
-  {
-    name: "Jordan M.",
-    text: "Booking took two minutes, and my doctor already knew how I was feeling when the chat started.",
-  },
-  {
-    name: "Sam T.",
-    text: "The daily tasks are small enough that I actually do them. Three weeks in, I sleep better.",
-  },
-  {
-    name: "Alex R.",
-    text: "I like that a real doctor approves the plan. The AI part feels like a helper, not a replacement.",
-  },
+  { name: "Jordan M.", text: "My doctor already knew how I was feeling when the chat started." },
+  { name: "Sam T.", text: "The daily tasks are small enough that I actually do them." },
+  { name: "Alex R.", text: "A real doctor approves the plan. The AI feels like a helper." },
 ];

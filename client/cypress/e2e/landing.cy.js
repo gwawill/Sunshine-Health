@@ -1,5 +1,6 @@
 // The public landing page (task T31, spec B14).
 // The test build has REACT_APP_DEMO_CONTENT=false: no made-up content.
+// Redesigned in T32 (spec B15): app tour, pricing only in demo builds.
 describe("Landing page", () => {
   let seed;
 
@@ -13,10 +14,18 @@ describe("Landing page", () => {
     cy.contains("h1", "one small step");
     cy.contains("From first check-in to a plan, in four steps");
     cy.contains("Call or text").should("contain", "988");
+    // The app tour shows real screens of the app (T32).
+    cy.get('#tour img[alt^="The appointment chat"]').should("be.visible");
+    cy.get('#tour img[alt^="A doctor checking"]').should("exist");
+    cy.get('#tour img[alt*="care plan with daily tasks"]').should("exist");
+    // Without demo content: true facts in place of prices.
+    cy.contains("h2", "Clear times, from booking to plan");
     // Made-up content shows only in demo builds.
     cy.contains("HIPAA compliant").should("not.exist");
-    cy.contains("What patients say").should("not.exist");
-    cy.contains("Licensed doctors who listen").should("not.exist");
+    cy.contains("Simple prices").should("not.exist");
+    cy.contains("$129").should("not.exist");
+    cy.contains("Most popular").should("not.exist");
+    cy.get('[aria-label="What patients say"]').should("not.exist");
     // The questions open.
     cy.contains(".ant-collapse-header", "What does the AI do?").click();
     cy.contains("You only see the approved plan.");

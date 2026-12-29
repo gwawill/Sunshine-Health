@@ -3,47 +3,56 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button, Collapse } from "antd";
 import SunLogo from "../../components/theme/SunLogo";
 import { Avatar } from "../../components/theme/Blocks";
-import heroPhoto from "../../Assets/photos/home-patient.jpg";
-import reviewPhoto from "../../Assets/photos/reviews.jpg";
-import teamPhoto from "../../Assets/photos/home-team.jpg";
+import chatScreen from "../../Assets/app-screens/chat.png";
+import reviewScreen from "../../Assets/app-screens/review.png";
+import planScreen from "../../Assets/app-screens/plan.png";
 import {
   SHOW_DEMO,
   HOW_IT_WORKS,
-  FEATURES,
+  TOUR,
   PRIVACY_POINTS,
+  WHAT_TO_EXPECT,
   DOCTOR_POINTS,
   FAQ,
   DEMO_BADGES,
   DEMO_STATS,
-  DEMO_DOCTORS,
+  DEMO_PLANS,
   DEMO_REVIEWS,
 } from "./landingContent";
 
-// The public landing page (spec B14, task T31). A visitor who is not
-// logged in sees it at "/". Made-up content shows only in demo builds
-// (landingContent.js).
+// The public landing page (spec B14 and B15, tasks T31 and T32).
+// A visitor who is not logged in sees it at "/". Made-up content shows
+// only in demo builds (landingContent.js).
 
 // Where to go after the next login ("Join as a doctor" -> Apply Doctor).
 export const AFTER_LOGIN_KEY = "afterLogin";
 
-const Section = ({ id, kicker, title, text, className = "", children }) => (
-  <section id={id} className={`sh-land-sec ${className}`}>
-    <div className="sh-land-wrap">
-      {(kicker || title) && (
-        <div className="sh-land-title">
-          {kicker && <span className="sh-kicker">{kicker}</span>}
-          {title && <h2>{title}</h2>}
-          {text && <p>{text}</p>}
-        </div>
-      )}
-      {children}
+const SCREENS = { chat: chatScreen, review: reviewScreen, plan: planScreen };
+const SCREEN_ALT = {
+  chat: "The appointment chat between a doctor and a patient",
+  review: "A doctor checking the AI's draft summary and plan",
+  plan: "A patient's care plan with daily tasks and a weekly check-in",
+};
+
+// A screenshot of the app in a simple browser frame.
+const Screen = ({ name, className = "" }) => (
+  <div className={`sh-land-frame ${className}`}>
+    <div className="sh-land-frame-bar" aria-hidden="true">
+      <span />
+      <span />
+      <span />
     </div>
-  </section>
+    <div className="sh-land-frame-img">
+      <img src={SCREENS[name]} alt={SCREEN_ALT[name]} loading="lazy" />
+    </div>
+  </div>
 );
+
+const Kicker = ({ children }) => <span className="sh-land-kicker">{children}</span>;
 
 const LandingPage = () => {
   const navigate = useNavigate();
-
+  const start = () => navigate("/register");
   const joinAsDoctor = () => {
     sessionStorage.setItem(AFTER_LOGIN_KEY, "/apply-doctor");
     navigate("/register");
@@ -59,29 +68,27 @@ const LandingPage = () => {
           </Link>
           <nav className="sh-land-links" aria-label="Page sections">
             <a href="#how">How it works</a>
-            <a href="#features">Features</a>
+            <a href="#tour">The app</a>
+            <a href={SHOW_DEMO ? "#pricing" : "#expect"}>{SHOW_DEMO ? "Pricing" : "What to expect"}</a>
             <a href="#privacy">Privacy</a>
-            <a href="#doctors">For doctors</a>
             <a href="#faq">FAQ</a>
           </nav>
           <div className="sh-actions">
             <Link to="/login" className="sh-land-login">
               Log in
             </Link>
-            <Button type="primary" onClick={() => navigate("/register")}>
+            <Button type="primary" onClick={start}>
               Get started
             </Button>
           </div>
         </div>
       </header>
 
-      {/* ---- hero ---- */}
+      {/* ---- 1. hero ---- */}
       <section className="sh-land-hero">
         <div className="sh-land-wrap sh-land-hero-grid">
-          <div>
-            <span className="sh-kicker">
-              <i className="ri-sun-line" /> Mental health care, with a doctor in every step
-            </span>
+          <div className="sh-land-hero-text">
+            <Kicker>Mental health care, with a doctor in every step</Kicker>
             <h1>
               Feel better, <span className="sh-land-accent">one small step</span> at a time
             </h1>
@@ -90,205 +97,211 @@ const LandingPage = () => {
               paperwork, so your doctor can focus on you.
             </p>
             <div className="sh-actions">
-              <Button type="primary" size="large" onClick={() => navigate("/register")}>
+              <Button type="primary" size="large" onClick={start}>
                 Get started
               </Button>
               <Button size="large" onClick={joinAsDoctor}>
                 Join as a doctor
               </Button>
             </div>
-            <div className="sh-land-badges">
+            <ul className="sh-land-badges">
               {(SHOW_DEMO ? DEMO_BADGES : ["Licensed doctors", "Doctor-approved plans", "Private by design"]).map((b) => (
-                <span key={b} className="sh-land-badge">
+                <li key={b}>
                   <i className="ri-checkbox-circle-fill" /> {b}
-                </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
-          <div className="sh-land-hero-pic">
-            <img src={heroPhoto} alt="A person relaxing at home with a cup of tea" />
+          <div className="sh-land-hero-visual">
+            <Screen name="plan" />
             <div className="sh-land-float">
               <span className="sh-ico sh-i-teal">
                 <i className="ri-shield-check-line" />
               </span>
               <div>
                 <b>Plan approved</b>
-                <span>Reviewed by your doctor</span>
+                <span>by your doctor, not by AI</span>
               </div>
             </div>
           </div>
         </div>
+        {SHOW_DEMO && (
+          <div className="sh-land-wrap">
+            <dl className="sh-land-stats">
+              {DEMO_STATS.map((s) => (
+                <div key={s.label}>
+                  <dt>{s.value}</dt>
+                  <dd>{s.label}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </section>
 
-      {/* ---- numbers (demo) ---- */}
-      {SHOW_DEMO && (
-        <section className="sh-land-stats" aria-label="Sunshine Health in numbers">
-          <div className="sh-land-wrap">
-            {DEMO_STATS.map((s) => (
-              <div key={s.label}>
-                <b>{s.value}</b>
-                <span>{s.label}</span>
-              </div>
+      {/* ---- 2. how it works: one timeline ---- */}
+      <section id="how" className="sh-land-sec">
+        <div className="sh-land-wrap">
+          <div className="sh-land-head">
+            <Kicker>How it works</Kicker>
+            <h2>From first check-in to a plan, in four steps</h2>
+          </div>
+          <ol className="sh-land-timeline">
+            {HOW_IT_WORKS.map((s, i) => (
+              <li key={s.title}>
+                <span className="sh-land-dot">{i + 1}</span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
             ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ---- 3. the app tour ---- */}
+      <section id="tour" className="sh-land-sec sh-land-tour">
+        <div className="sh-land-wrap">
+          <div className="sh-land-head">
+            <Kicker>Inside the app</Kicker>
+            <h2>See what you get</h2>
+          </div>
+          {TOUR.map((t, i) => (
+            <div key={t.screen} className={`sh-land-row ${i % 2 ? "sh-land-flip" : ""}`}>
+              <Screen name={t.screen} />
+              <div>
+                <Kicker>{t.kicker}</Kicker>
+                <h3>{t.title}</h3>
+                <p>{t.text}</p>
+                <ul className="sh-land-checks">
+                  {t.points.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ---- 4. pricing (demo) or what to expect (true) ---- */}
+      {SHOW_DEMO ? (
+        <section id="pricing" className="sh-land-sec">
+          <div className="sh-land-wrap">
+            <div className="sh-land-head">
+              <Kicker>Pricing</Kicker>
+              <h2>Simple prices. Insurance accepted.</h2>
+              <p>Most people see a doctor within 24 hours of booking.</p>
+            </div>
+            <div className="sh-land-plans">
+              {DEMO_PLANS.map((p) => (
+                <div key={p.name} className={`sh-land-plan ${p.featured ? "sh-land-featured" : ""}`}>
+                  {p.featured && <span className="sh-land-popular">Most popular</span>}
+                  <h3>{p.name}</h3>
+                  <div className="sh-land-price">
+                    <b>{p.price}</b> <span>{p.per}</span>
+                  </div>
+                  <p>{p.text}</p>
+                  <ul className="sh-land-checks">
+                    {p.points.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                  <Button type={p.featured ? "primary" : "default"} size="large" block onClick={start}>
+                    Get started
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section id="expect" className="sh-land-sec">
+          <div className="sh-land-wrap">
+            <div className="sh-land-head">
+              <Kicker>What to expect</Kicker>
+              <h2>Clear times, from booking to plan</h2>
+            </div>
+            <dl className="sh-land-stats sh-land-expect">
+              {WHAT_TO_EXPECT.map((s) => (
+                <div key={s.label}>
+                  <dt>{s.value}</dt>
+                  <dd>{s.label}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
       )}
 
-      {/* ---- how it works ---- */}
-      <Section id="how" kicker="How it works" title="From first check-in to a plan, in four steps">
-        <ol className="sh-land-steps">
-          {HOW_IT_WORKS.map((s, i) => (
-            <li key={s.title} className="sh-card">
-              <span className="sh-land-num">{i + 1}</span>
-              <span className="sh-ico sh-i-main">
-                <i className={s.icon} />
-              </span>
-              <h3>{s.title}</h3>
-              <p>{s.text}</p>
-            </li>
-          ))}
-        </ol>
-      </Section>
-
-      {/* ---- features ---- */}
-      <Section
-        id="features"
-        className="sh-land-soft"
-        kicker="Features"
-        title="Care that continues between visits"
-        text="Your visit is only the start. Your plan, tasks and check-ins keep you and your doctor in step."
-      >
-        <div className="sh-land-features">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="sh-card">
-              <span className={`sh-ico sh-i-${f.tone}`}>
-                <i className={f.icon} />
-              </span>
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* ---- AI with a doctor ---- */}
-      <Section>
-        <div className="sh-land-split">
-          <img className="sh-land-photo" src={reviewPhoto} alt="A doctor reading notes on a laptop" />
-          <div>
-            <span className="sh-kicker">AI drafts, doctors decide</span>
-            <h2>Less paperwork for your doctor. More attention for you.</h2>
-            <p>
-              After your chat, AI writes a short summary and a draft plan. Your doctor checks every line, changes what
-              needs changing, and approves it. You see the plan only after that.
-            </p>
-            <ul className="sh-land-checks">
-              <li>Scores are counted by fixed rules, never by AI.</li>
-              <li>Your doctor marks whether the AI's risk level was right.</li>
-              <li>The AI never suggests medication.</li>
-            </ul>
+      {/* ---- 5. privacy and trust ---- */}
+      <section id="privacy" className="sh-land-sec sh-land-dark">
+        <div className="sh-land-wrap">
+          <div className="sh-land-head">
+            <Kicker>Privacy and safety</Kicker>
+            <h2>{SHOW_DEMO ? "HIPAA compliant. Private by design." : "Private by design"}</h2>
+            <p>Your health data is shown only to the people caring for you.</p>
           </div>
-        </div>
-      </Section>
-
-      {/* ---- privacy ---- */}
-      <Section
-        id="privacy"
-        className="sh-land-dark"
-        kicker="Privacy and safety"
-        title={SHOW_DEMO ? "HIPAA compliant, private by design" : "Private by design"}
-        text="Your health data is yours. We built the app to show it only to the people caring for you."
-      >
-        <div className="sh-land-privacy">
-          {PRIVACY_POINTS.map((p) => (
-            <div key={p.text}>
-              <i className={p.icon} />
-              <span>{p.text}</span>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* ---- doctors and reviews (demo) ---- */}
-      {SHOW_DEMO && (
-        <Section kicker="Our doctors" title="Licensed doctors who listen">
-          <div className="sh-land-features">
-            {DEMO_DOCTORS.map((d) => (
-              <div key={d.name} className="sh-card sh-land-doc">
-                <Avatar name={d.name.replace("Dr. ", "")} size={56} />
-                <div>
-                  <h3>{d.name}</h3>
-                  <span className="sh-land-muted">
-                    {d.role} · {d.years} years
-                  </span>
-                  <span className="sh-land-muted">{d.focus}</span>
-                  <span className="sh-land-stars">
-                    <i className="ri-star-fill" /> {d.rating}
-                  </span>
-                </div>
+          <div className="sh-land-privacy">
+            {PRIVACY_POINTS.map((p) => (
+              <div key={p.title}>
+                <i className={p.icon} />
+                <h3>{p.title}</h3>
+                <p>{p.text}</p>
               </div>
             ))}
           </div>
-        </Section>
-      )}
-      {SHOW_DEMO && (
-        <Section className="sh-land-soft" kicker="Stories" title="What patients say">
-          <div className="sh-land-features">
-            {DEMO_REVIEWS.map((r) => (
-              <figure key={r.name} className="sh-card sh-land-review">
-                <span className="sh-land-stars" aria-label="5 stars">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <i key={n} className="ri-star-fill" />
-                  ))}
-                </span>
-                <blockquote>"{r.text}"</blockquote>
-                <figcaption>
-                  <Avatar name={r.name} size={34} /> {r.name}, patient
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {/* ---- for doctors ---- */}
-      <Section id="doctors">
-        <div className="sh-land-split sh-land-cta">
-          <div>
-            <span className="sh-kicker">For doctors</span>
-            <h2>Spend your time on patients, not on notes</h2>
-            <ul className="sh-land-checks">
-              {DOCTOR_POINTS.map((p) => (
-                <li key={p}>{p}</li>
+          {SHOW_DEMO && (
+            <div className="sh-land-quotes" aria-label="What patients say">
+              {DEMO_REVIEWS.map((r) => (
+                <figure key={r.name}>
+                  <blockquote>"{r.text}"</blockquote>
+                  <figcaption>
+                    <Avatar name={r.name} size={30} /> {r.name}
+                    <span className="sh-land-stars" aria-label="5 stars">
+                      ★★★★★
+                    </span>
+                  </figcaption>
+                </figure>
               ))}
-            </ul>
-            <Button type="primary" size="large" onClick={joinAsDoctor}>
-              Join as a doctor
-            </Button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ---- 6. questions, and the two ways to start ---- */}
+      <section id="faq" className="sh-land-sec">
+        <div className="sh-land-wrap sh-land-end">
+          <div>
+            <Kicker>Questions</Kicker>
+            <h2>Good to know</h2>
+            <Collapse
+              className="sh-land-faq"
+              accordion
+              items={FAQ.map((f, i) => ({ key: String(i), label: f.q, children: <p>{f.a}</p> }))}
+            />
           </div>
-          <img className="sh-land-photo" src={teamPhoto} alt="A care team talking together" />
+          <div className="sh-land-starts">
+            <div className="sh-land-start sh-land-start-main">
+              <h3>Ready for your first check-in?</h3>
+              <p>About five minutes. Then pick a doctor and a time.</p>
+              <Button type="primary" size="large" onClick={start}>
+                Get started
+              </Button>
+            </div>
+            <div className="sh-land-start">
+              <h3>Are you a doctor?</h3>
+              <ul className="sh-land-checks">
+                {DOCTOR_POINTS.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+              <Button size="large" onClick={joinAsDoctor}>
+                Join as a doctor
+              </Button>
+            </div>
+          </div>
         </div>
-      </Section>
-
-      {/* ---- questions ---- */}
-      <Section id="faq" className="sh-land-soft" kicker="Questions" title="Good to know">
-        <Collapse
-          className="sh-land-faq"
-          accordion
-          items={FAQ.map((f, i) => ({ key: String(i), label: f.q, children: <p>{f.a}</p> }))}
-        />
-      </Section>
-
-      {/* ---- start ---- */}
-      <Section>
-        <div className="sh-land-final">
-          <h2>Ready for your first check-in?</h2>
-          <p>It takes about five minutes. Then pick a doctor and a time.</p>
-          <Button type="primary" size="large" onClick={() => navigate("/register")}>
-            Get started
-          </Button>
-        </div>
-      </Section>
+      </section>
 
       {/* ---- crisis line: always shown ---- */}
       <div className="sh-land-crisis" role="note">
