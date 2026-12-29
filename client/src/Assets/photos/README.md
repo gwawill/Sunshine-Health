@@ -7,8 +7,8 @@ suggesting that the people in them endorse this app.
 
 | File | Pexels photo |
 | --- | --- |
-| login.jpg | https://www.pexels.com/photo/35633289/ |
-| register.jpg | https://www.pexels.com/photo/30311723/ |
+| login.jpg | https://www.pexels.com/photo/165812/ |
+| register.jpg | https://www.pexels.com/photo/5241874/ |
 | home-patient.jpg | https://www.pexels.com/photo/5336963/ |
 | home-team.jpg | https://www.pexels.com/photo/6129507/ |
 | booking.jpg | https://www.pexels.com/photo/4031818/ |
