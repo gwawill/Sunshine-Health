@@ -54,7 +54,9 @@ export const checkReview = (body, analysis, now = new Date()) => {
   }
   const review = parsed.data;
 
-  // The next appointment: a real date, from today up to one year ahead.
+  // The next appointment: a real date, from today (UTC) up to one year ahead.
+  // The website offers dates from the doctor's tomorrow, which is never
+  // before today in UTC, so a doctor in any time zone is not refused.
   const next = new Date(`${review.nextAppointmentDate}T12:00:00Z`);
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const inAYear = new Date(today.getTime() + 366 * 24 * 60 * 60 * 1000);
@@ -62,7 +64,7 @@ export const checkReview = (body, analysis, now = new Date()) => {
     throw new ReviewError("nextAppointmentDate: Please pick a real date.");
   }
   if (next < today || next > inAYear) {
-    throw new ReviewError("nextAppointmentDate: Pick a date from today up to one year ahead.");
+    throw new ReviewError("nextAppointmentDate: Pick a date from tomorrow up to one year ahead.");
   }
 
   // The AI gave a risk level: the doctor must say if it was right.

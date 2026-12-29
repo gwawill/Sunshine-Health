@@ -255,7 +255,9 @@ const ReviewPage = () => {
                 type="date"
                 size="large"
                 value={nextDate}
-                min={moment().format("YYYY-MM-DD")}
+                // From tomorrow. The doctor's tomorrow is never before the
+                // server's today (UTC), in any time zone.
+                min={moment().add(1, "day").format("YYYY-MM-DD")}
                 onChange={(e) => setNextDate(e.target.value)}
                 aria-label="Next appointment"
               />

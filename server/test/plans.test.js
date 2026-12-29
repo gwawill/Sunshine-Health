@@ -44,7 +44,7 @@ test("summary and every plan part are required", () => {
 test("the next appointment must be a real date from today to one year ahead", () => {
   assert.match(issue({ ...GOOD_BODY, nextAppointmentDate: "" }), /nextAppointmentDate/);
   assert.match(issue({ ...GOOD_BODY, nextAppointmentDate: "2027-02-30" }), /real date/);
-  assert.match(issue({ ...GOOD_BODY, nextAppointmentDate: "2027-01-14" }), /from today/);
+  assert.match(issue({ ...GOOD_BODY, nextAppointmentDate: "2027-01-14" }), /from tomorrow/);
   assert.match(issue({ ...GOOD_BODY, nextAppointmentDate: "2028-03-01" }), /one year/);
   assert.equal(issue({ ...GOOD_BODY, nextAppointmentDate: "2027-01-15" }), null, "today is fine");
 });
@@ -144,4 +144,12 @@ test("a tag left in the summary or plan blocks the approval", () => {
   );
   assert.match(issue({ ...GOOD_BODY, summary: "[PATIENT_2] sleeps badly." }), /\[PATIENT_2\]/);
   assert.equal(issue({ ...GOOD_BODY, summary: "Uses [brackets] and 988." }), null, "normal brackets are fine");
+});
+
+test("a doctor behind UTC can pick their own tomorrow in the evening", () => {
+  // 7:30 PM on Dec 28 in New York is already Dec 29 in UTC.
+  // The website offers dates from the doctor's tomorrow: Dec 29.
+  const lateEvening = new Date("2026-12-29T00:30:00Z");
+  const r = checkReview({ ...GOOD_BODY, nextAppointmentDate: "2026-12-29" }, AI_READY, lateEvening);
+  assert.equal(r.nextAppointmentDate.toISOString().slice(0, 10), "2026-12-29");
 });
