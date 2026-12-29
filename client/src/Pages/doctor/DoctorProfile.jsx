@@ -4,8 +4,9 @@ import { useDispatch, useSelector } from "react-redux";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
 import { getDoctorInfo, updateDoctorProfile, renewLicense } from "../../api/api";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Col, DatePicker, Form, Input, InputNumber, Row, TimePicker } from "antd";
-import { LICENSE_TYPES, licenseIsExpired, notAfterTodayUtc } from "../../utils/provider";
+import { Button, Col, Form, Input, InputNumber, Row } from "antd";
+import { LICENSE_TYPES, licenseIsExpired, tomorrowUtc } from "../../utils/provider";
+import { DateField, TimeRangeField, workingHoursRule } from "../../components/theme/Pickers";
 import moment from "moment";
 import toast from "react-hot-toast";
 import { PageHeader } from "../../components/theme/Blocks";
@@ -38,14 +39,8 @@ const DoctorProfile = () => {
 
   // Update doctor profile
   const onFinish = async (values) => {
-    const data = {
-      ...values,
-      userId: user._id,
-      timings: [
-        moment(values.timings[0]).format("HH:mm"),
-        moment(values.timings[1]).format("HH:mm"),
-      ],
-    };
+    // The working hours are already "HH:mm" text.
+    const data = { ...values, userId: user._id };
     try {
       dispatch(showLoading());
       const response = await updateDoctorProfile(data);
@@ -62,7 +57,7 @@ const DoctorProfile = () => {
   const handleRenew = async () => {
     try {
       dispatch(showLoading());
-      const response = await renewLicense(newExpiry.format("YYYY-MM-DD"));
+      const response = await renewLicense(newExpiry);
       dispatch(hideLoading());
       setDoctor(response.data);
       setNewExpiry(null);
@@ -88,13 +83,7 @@ const DoctorProfile = () => {
             name="doctor-form"
             layout="vertical"
             onFinish={onFinish}
-            initialValues={{
-              ...doctor,
-              timings: [
-                moment(doctor.timings[0], "HH:mm"),
-                moment(doctor.timings[1], "HH:mm"),
-              ],
-            }}
+            initialValues={doctor}
           >
             <div className="sh-card" style={{ marginTop: 18 }}>
 <div className="sh-card-h"><div className="sh-ico sh-i-main"><i className="ri-user-line"></i></div><h3>Personal information</h3></div>
@@ -280,16 +269,11 @@ const DoctorProfile = () => {
 
               <Col span={8} xs={24} sm={24} lg={8}>
                 <Form.Item
-                  label="Timings"
+                  label="Working hours"
                   name="timings"
-                  rules={[
-                    {
-                      required: true,
-                      message: "Please enter the timings!",
-                    },
-                  ]}
+                  rules={[workingHoursRule]}
                 >
-                  <TimePicker.RangePicker style={{ width: "100%" }} format="HH:mm" />
+                  <TimeRangeField />
                 </Form.Item>
               </Col>
             </Row>
@@ -333,12 +317,13 @@ Save profile
               </li>
             </ul>
             <div className="sh-actions" style={{ marginTop: 12 }}>
-              <DatePicker
+              <DateField
                 aria-label="New expiry date"
                 placeholder="New expiry date"
-                format="DD-MM-YYYY"
-                onChange={(value) => setNewExpiry(value)}
-                disabledDate={notAfterTodayUtc}
+                style={{ width: 220 }}
+                minDate={tomorrowUtc()}
+                value={newExpiry}
+                onChange={setNewExpiry}
               />
               <Button onClick={handleRenew} disabled={!newExpiry}>
                 Save new expiry date

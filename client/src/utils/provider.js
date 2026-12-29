@@ -48,5 +48,5 @@ export const todayUtc = () => new Date().toISOString().slice(0, 10);
 export const licenseIsExpired = (licenseExpiresAt) =>
   !!licenseExpiresAt && String(new Date(licenseExpiresAt).toISOString()).slice(0, 10) < todayUtc();
 
-// For the expiry date pickers: only dates after today (UTC) are allowed.
-export const notAfterTodayUtc = (day) => !!day && day.format("YYYY-MM-DD") <= todayUtc();
+// The first expiry date that can be picked: tomorrow (UTC), "YYYY-MM-DD".
+export const tomorrowUtc = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

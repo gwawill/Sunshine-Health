@@ -78,10 +78,10 @@ describe("Doctor NPI and license checks", () => {
     cy.get("#doctor-form_specialization").type("Psychiatry");
     cy.get("#doctor-form_experience").type("5");
     cy.get("#doctor-form_feePerConsultation").type("50");
-    cy.get("#doctor-form_timings").click().type("09:00{enter}");
-    // Enter here would send the whole form, so close the picker with OK.
-    cy.get(".ant-picker-input input").eq(-1).type("17:00");
-    cy.get(".ant-picker-dropdown:visible").contains("button", "OK").click();
+    cy.pickTime("#doctor-form_timings", "09:00");
+    // Any exact time can be typed. Enter saves it and does not send the form.
+    cy.get("#doctor-form_timings-end").type("17:20{enter}").should("have.value", "17:20");
+    cy.contains("Doctor account applied successfully!").should("not.exist");
 
     cy.contains("button", "Send application").click();
     cy.contains("Doctor account applied successfully!");

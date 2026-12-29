@@ -1,5 +1,6 @@
-import { Button, Col, DatePicker, Form, Input, InputNumber, Row, Select, TimePicker } from "antd";
-import { LICENSE_TYPES, US_STATES, npiCheckDigitOk, notAfterTodayUtc } from "../utils/provider";
+import { Button, Col, Form, Input, InputNumber, Row, Select } from "antd";
+import { LICENSE_TYPES, US_STATES, npiCheckDigitOk, tomorrowUtc } from "../utils/provider";
+import { DateField, TimeRangeField, workingHoursRule } from "../components/theme/Pickers";
 import React from "react";
 import Layout from "../components/Layout";
 import { useDispatch, useSelector } from "react-redux";
@@ -20,8 +21,6 @@ const ApplyDoctor = () => {
   const onFinish = async (values) => {
     const userId = user._id;
     const data = { ...values, userId };
-    data.timings = values.timings.map((time) => time.format("HH:mm"));
-    data.licenseExpiresAt = values.licenseExpiresAt.format("YYYY-MM-DD");
     try {
       dispatch(showLoading());
       await applyDoctorAccount(data);
@@ -194,11 +193,7 @@ const ApplyDoctor = () => {
               </Col>
               <Col span={8} xs={24} sm={24} lg={8}>
                 <Form.Item label="License expires on" name="licenseExpiresAt" rules={[{ required: true, message: "Please enter the date your license expires!" }]}>
-                  <DatePicker
-                    style={{ width: "100%" }}
-                    format="DD-MM-YYYY"
-                    disabledDate={notAfterTodayUtc}
-                  />
+                  <DateField minDate={tomorrowUtc()} />
                 </Form.Item>
               </Col>
             </Row>
@@ -287,16 +282,11 @@ const ApplyDoctor = () => {
 
             <Col span={8} xs={24} sm={24} lg={8}>
               <Form.Item
-                label="Timings"
+                label="Working hours"
                 name="timings"
-                rules={[
-                  {
-                    required: true,
-                    message: "Please enter the timings!",
-                  },
-                ]}
+                rules={[workingHoursRule]}
               >
-                <TimePicker.RangePicker style={{ width: "100%" }} format="HH:mm" />
+                <TimeRangeField />
               </Form.Item>
             </Col>
           </Row>

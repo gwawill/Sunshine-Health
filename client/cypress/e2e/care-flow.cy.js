@@ -46,8 +46,8 @@ describe("Care journey", { testIsolation: false }, () => {
     cy.contains("GAD-7 7");
     cy.contains("988").should("not.exist");
 
-    cy.get(".ant-picker input").eq(0).click().type(`${tomorrow()}{enter}`);
-    cy.get(".ant-picker input").eq(1).click().type("10:00{enter}");
+    cy.get("#booking-date").click().type(`${tomorrow()}{enter}`);
+    cy.pickTime("#booking-time", "10:00");
     cy.contains("button", "Check availability").click();
     cy.contains("This time is free.");
     cy.contains("button", "Book appointment").click();

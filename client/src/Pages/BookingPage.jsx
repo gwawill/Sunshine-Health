@@ -9,7 +9,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { hideLoading, showLoading } from "../redux/spinnerSlice";
 import toast from "react-hot-toast";
-import { Button, DatePicker, TimePicker } from "antd";
+import { Button } from "antd";
+import { DateField, TimeField } from "../components/theme/Pickers";
 import { Card, PageHeader, Tag, initials } from "../components/theme/Blocks";
 import calendarPicture from "../Assets/photos/booking.jpg";
 import moment from "moment";
@@ -201,22 +202,24 @@ const BookingPage = () => {
         <div className="sh-col">
           <Card icon="ri-calendar-schedule-line" tone="gold" title="Pick a time" sub="Visits last 60 minutes">
             <div className="sh-form2" style={{ gap: 12 }}>
-              <DatePicker
-                aria-required={"true"}
-                size="large"
-                format={"DD-MM-YYYY"}
+              <DateField
+                id="booking-date"
+                aria-required="true"
+                minDate={moment().format("YYYY-MM-DD")}
+                value={date ? moment(date, "DD-MM-YYYY").format("YYYY-MM-DD") : null}
                 onChange={(value) => {
-                  setDate(value ? value.format("DD-MM-YYYY") : undefined);
+                  setDate(value ? moment(value, "YYYY-MM-DD").format("DD-MM-YYYY") : undefined);
                   setIsAvailable(false);
                 }}
-                disabledDate={(current) => current && current < moment().startOf("day")}
               />
-              <TimePicker
-                aria-required={"true"}
-                size="large"
-                format={"HH:mm"}
+              <TimeField
+                id="booking-time"
+                aria-label="Time"
+                value={time}
+                // Today: only times that have not passed yet.
+                isDisabled={(t) => !!date && date === moment().format("DD-MM-YYYY") && t <= moment().format("HH:mm")}
                 onChange={(value) => {
-                  setTime(value ? value.format("HH:mm") : undefined);
+                  setTime(value ?? undefined);
                   setIsAvailable(false);
                 }}
               />

@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import Layout from "../../components/Layout";
 import AssessmentBadge from "../../components/care/AssessmentBadge";
 import NextVisitCard from "../../components/care/NextVisitCard";
+import { DateField } from "../../components/theme/Pickers";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
 import { getAnalysis, approveAnalysis } from "../../api/care";
 
@@ -250,15 +251,14 @@ const ReviewPage = () => {
 
           {!reviewed && (
             <Card icon="ri-calendar-event-line" tone="gold" title="Next appointment" sub="Shown to the patient as the suggested date">
-              <Input
+              {/* From tomorrow. The doctor's tomorrow is never before the
+                  server's today (UTC), in any time zone. Up to one year. */}
+              <DateField
                 id="nextDate"
-                type="date"
-                size="large"
-                value={nextDate}
-                // From tomorrow. The doctor's tomorrow is never before the
-                // server's today (UTC), in any time zone.
-                min={moment().add(1, "day").format("YYYY-MM-DD")}
-                onChange={(e) => setNextDate(e.target.value)}
+                value={nextDate || null}
+                minDate={moment().add(1, "day").format("YYYY-MM-DD")}
+                maxDate={moment().add(1, "year").format("YYYY-MM-DD")}
+                onChange={(d) => setNextDate(d ?? "")}
                 aria-label="Next appointment"
               />
               <Popconfirm title="Approve and send this plan to the patient?" okText="Approve" cancelText="Cancel" onConfirm={handleApprove} disabled={leftoverTags.length > 0}>

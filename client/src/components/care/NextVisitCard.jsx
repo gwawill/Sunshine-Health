@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { Button, Input, Segmented, Select, Tag } from "antd";
+import { Button, Segmented, Select, Tag } from "antd";
 import { Card } from "../theme/Blocks";
+import { DateField, TimeField } from "../theme/Pickers";
 import moment from "moment";
 import toast from "react-hot-toast";
 import { getAllApprovedDoctors } from "../../api/api";
@@ -107,8 +108,8 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
           )}
 
           <div className="d-flex flex-wrap gap-2 mb-3">
-            <Input type="date" size="large" style={{ maxWidth: 190 }} value={date} min={moment().format("YYYY-MM-DD")} onChange={(e) => setDate(e.target.value)} />
-            <Input type="time" size="large" style={{ maxWidth: 140 }} value={time} onChange={(e) => setTime(e.target.value)} />
+            <DateField id="next-visit-date" style={{ maxWidth: 200 }} value={date || null} minDate={moment().format("YYYY-MM-DD")} onChange={(d) => setDate(d ?? "")} />
+            <TimeField id="next-visit-time" aria-label="Time" style={{ maxWidth: 160 }} value={time} onChange={setTime} />
           </div>
           <p style={{ color: "var(--sh-muted)" }}>
             {kind === "follow-up"

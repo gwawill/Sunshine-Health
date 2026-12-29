@@ -204,3 +204,23 @@
 
 /* AI draft card on the review page */
 .sh-ai { background: linear-gradient(150deg, #f4f2ff, #fff); }
+
+/* Time box (components/theme/Pickers.jsx): looks like the date box,
+   and its pop-up matches the calendar. */
+.sh-time-input, .sh-time-input input { cursor: pointer; }
+.sh-time-pop .ant-popover-inner { padding: 12px; border-radius: 16px; }
+.sh-time-panel { width: 288px; }
+.sh-time-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--sh-muted); margin: 2px 0 6px; }
+.sh-time-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 12px; }
+.sh-time-hint { font-size: 12.5px; color: var(--sh-muted); }
+.sh-time-chip {
+  border: 1px solid var(--sh-line); background: #fff; color: var(--sh-ink);
+  border-radius: 10px; padding: 6px 0; font: inherit; font-size: 13.5px; font-weight: 600;
+  cursor: pointer; transition: background .15s, border-color .15s, color .15s;
+}
+.sh-time-chip:hover:not(:disabled) { background: var(--sh-main-soft); border-color: var(--sh-main); color: var(--sh-main); }
+.sh-time-chip:focus-visible { outline: 2px solid var(--sh-main); outline-offset: 1px; }
+.sh-time-chip.is-on { background: var(--sh-main); border-color: var(--sh-main); color: #fff; }
+.sh-time-chip:disabled { color: #c4c2d4; background: #faf9fd; cursor: not-allowed; }
+.sh-time-range { display: flex; align-items: center; gap: 8px; }
+.sh-time-range > i { color: var(--sh-muted); }
