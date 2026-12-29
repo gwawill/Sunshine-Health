@@ -11,7 +11,7 @@ describe("Landing page", () => {
   it("a visitor sees the landing page, with the 988 line and no demo content", () => {
     cy.visit("/");
     cy.location("pathname").should("eq", "/");
-    cy.contains("h1", "with a doctor in every step");
+    cy.contains("h1", "Care that fits your life");
     cy.contains("From first check-in to a plan, in four steps");
     cy.contains("Call or text").should("contain", "988");
     // The app tour shows real screens of the app (T32).

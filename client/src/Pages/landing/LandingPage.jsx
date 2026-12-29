@@ -170,7 +170,7 @@ const LandingPage = () => {
             <Link to="/login" className="sh-land-login">
               Log in
             </Link>
-            <button type="button" className="sh-lbtn sh-lbtn-solid sh-lbtn-sm" onClick={start}>
+            <button type="button" className="sh-lbtn sh-lbtn-violet sh-lbtn-sm" onClick={start}>
               Get started
             </button>
           </div>
@@ -185,14 +185,14 @@ const LandingPage = () => {
             Online mental health care
           </span>
           <h1 className="sh-up" style={{ "--d": "100ms" }}>
-            Care that fits your life, with a doctor in every step
+            Care that fits your life, with a doctor in <em>every step</em>
           </h1>
           <p className="sh-up" style={{ "--d": "200ms" }}>
             Check in, talk to a licensed doctor in a private chat, and follow a plan your doctor approved. AI does the
             paperwork, so your doctor can focus on you.
           </p>
           <div className="sh-land-actions sh-up" style={{ "--d": "300ms" }}>
-            <button type="button" className="sh-lbtn sh-lbtn-white" onClick={start}>
+            <button type="button" className="sh-lbtn sh-lbtn-violet" onClick={start}>
               Get started
             </button>
             <button type="button" className="sh-lbtn sh-lbtn-ghost" onClick={joinAsDoctor}>
@@ -425,7 +425,9 @@ const LandingPage = () => {
       {/* ---- footer ---- */}
       <footer className="sh-land-foot">
         <div className="sh-land-wrap">
-          <SunLogo size={26} />
+          <a href="#top" className="sh-land-brand" aria-label="Back to top" onClick={(e) => goTo(e, "top")}>
+            <SunLogo size={26} />
+          </a>
           <nav aria-label="Footer">
             {NAV.map((n) => (
               <a key={n.id} href={`#${n.id}`} onClick={(e) => goTo(e, n.id)}>
