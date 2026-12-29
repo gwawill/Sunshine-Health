@@ -97,13 +97,13 @@ export const FAQ = [
 // ---------------------------------------------------------------- DEMO ----
 // Made up. Shown only with REACT_APP_DEMO_CONTENT=true. Remove before launch.
 
-export const DEMO_BADGES = ["HIPAA compliant", "Insurance accepted", "Visits within 24 hours"];
+export const DEMO_BADGES = ["HIPAA compliant", "Insurance accepted", "Visits within 48 hours"];
 
 export const DEMO_STATS = [
   { value: "12,400+", label: "check-ins completed" },
   { value: "380+", label: "licensed doctors" },
   { value: "4.9 / 5", label: "average visit rating" },
-  { value: "24 h", label: "to your first visit, on average" },
+  { value: "48 h", label: "to your first visit, on average" },
 ];
 
 export const DEMO_PLANS = [

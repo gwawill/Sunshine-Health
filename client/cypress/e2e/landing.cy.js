@@ -60,4 +60,24 @@ describe("Landing page", () => {
     cy.get(".sh-side-menu").should("exist");
     cy.get(".sh-land").should("not.exist");
   });
+
+  it("logging in from the landing page leads to the home page", () => {
+    const { patient } = seed.users;
+    cy.visit("/");
+    cy.get(".sh-land-nav").contains("Log in").click();
+    cy.get("#login-form_email").type(patient.email);
+    cy.get("#login-form_password").type(patient.password);
+    cy.contains("button", "Log in").click();
+    cy.location("pathname").should("eq", "/");
+    cy.get(".sh-side-menu").should("exist");
+    cy.get(".sh-land").should("not.exist");
+  });
+
+  it("logging out leads back to the landing page", () => {
+    cy.visitAs(seed.users.patient, "/appointments");
+    cy.contains("Logout").click();
+    cy.location("pathname").should("eq", "/");
+    cy.get(".sh-land").should("exist");
+    cy.window().its("localStorage.token").should("not.exist");
+  });
 });

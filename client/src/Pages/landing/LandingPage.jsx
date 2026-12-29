@@ -190,7 +190,7 @@ const LandingPage = () => {
             <div className="sh-land-head">
               <Kicker>Pricing</Kicker>
               <h2>Simple prices. Insurance accepted.</h2>
-              <p>Most people see a doctor within 24 hours of booking.</p>
+              <p>Most people see a doctor within 48 hours of booking.</p>
             </div>
             <div className="sh-land-plans">
               {DEMO_PLANS.map((p) => (

@@ -6,8 +6,7 @@ import PageNotFound from "./Pages/NotFoundPage";
 import { Toaster } from "react-hot-toast";
 import Spinner from "./components/Spinner";
 import ProtectedRoute from "./components/routes/ProtectedRoute";
-import Homepage from "./Pages/Homepage";
-import LandingPage from "./Pages/landing/LandingPage";
+import HomeRoute from "./components/routes/HomeRoute";
 import PublicRoute from "./components/routes/PublicRoute";
 import ApplyDoctor from "./Pages/ApplyDoctor";
 import Notification from "./Pages/Notification";
@@ -34,18 +33,7 @@ function App() {
       <Routes>
         {/***** PROTECTED ROUTES *******/}
         {/* "/": the landing page for visitors, the home page after login (T31) */}
-        <Route
-          path="/"
-          element={
-            localStorage.getItem("token") ? (
-              <ProtectedRoute>
-                <Homepage />
-              </ProtectedRoute>
-            ) : (
-              <LandingPage />
-            )
-          }
-        />
+        <Route path="/" element={<HomeRoute />} />
         <Route
           path="/apply-doctor"
           element={

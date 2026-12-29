@@ -23,11 +23,11 @@ const Layout = ({ children }) => {
     setIsIconClicked(!isIconClicked);
   };
 
-  //Logout
+  //Logout: back to the landing page
   const handleLogout = () => {
     localStorage.clear();
     dispatch(setUser(null));
-    navigate("/login");
+    navigate("/");
   };
 
   // Nav menu for user
