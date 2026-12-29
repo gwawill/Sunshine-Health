@@ -144,7 +144,7 @@ export const getOverdue = async (req, res) => {
   try {
     const rows = await prisma.sessionAnalysis.findMany({
       where: { status: { in: ["ready", "failed"] }, reviewDueAt: { lt: new Date() } },
-      orderBy: { reviewDueAt: "asc" },
+      orderBy: { reviewDueAt: "desc" }, // newest first
       select: {
         id: true,
         status: true,
@@ -166,7 +166,7 @@ export const getOpenAlerts = async (req, res) => {
   try {
     const rows = await prisma.alert.findMany({
       where: { status: "open" },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" }, // newest first
       select: {
         id: true,
         type: true,

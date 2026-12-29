@@ -153,7 +153,9 @@ export const getDoctorAppointments = async (req, res) => {
         //Check-in summary for the doctor (spec story 3). Never the raw answers.
         assessment: { select: DOCTOR_SUMMARY_SELECT },
       },
-      orderBy: { createdAt: "asc" },
+      //Newest first: the latest appointment time on top. A referral with no
+      //time yet (spec B16) comes first, because it waits for the patient.
+      orderBy: [{ startAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
     });
     if (doctorAppointments.length === 0) {
       const doctor = await prisma.doctor.findUnique({

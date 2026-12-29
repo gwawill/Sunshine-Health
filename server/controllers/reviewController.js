@@ -76,8 +76,10 @@ export const listAnalyses = async (req, res) => {
           },
         })
       : [];
+    // Waiting ones first, then reviewed ones. Inside each group the newest
+    // is on top: the rows already come newest first, and sort keeps that.
     const order = { ready: 0, failed: 0, queued: 1, processing: 1, reviewed: 2 };
-    rows.sort((a, b) => order[a.status] - order[b.status] || (a.status === "reviewed" ? 0 : a.reviewDueAt - b.reviewDueAt));
+    rows.sort((a, b) => order[a.status] - order[b.status]);
     const now = new Date();
     return res.status(200).json({
       success: true,

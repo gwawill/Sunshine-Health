@@ -9,7 +9,7 @@ import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 export const getAllUser = async (req, res, next) => {
   try {
     const users = await prisma.user.findMany({
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" }, // newest first
     });
 
     //Success res (legacyUser hides the password)
@@ -30,7 +30,7 @@ export const getAllUser = async (req, res, next) => {
 export const getAllDoctor = async (req, res, next) => {
   try {
     const doctors = await prisma.doctor.findMany({
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" }, // newest first
     });
 
     //Success Res

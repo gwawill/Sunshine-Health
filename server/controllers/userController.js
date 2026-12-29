@@ -572,7 +572,9 @@ export const userAppointments = async (req, res) => {
     const appointments = await prisma.booking.findMany({
       where: { userId: req.body.userId },
       include: { doctor: true, user: true, assessment: { select: { id: true, validUntil: true } } },
-      orderBy: { createdAt: "asc" },
+      //Newest first: the latest appointment time on top. A referral with no
+      //time yet (spec B16) comes first, because it waits for the patient.
+      orderBy: [{ startAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
     });
 
     //Success res

@@ -27,8 +27,9 @@ export const legacyUser = (user, notifications) => {
   const result = withId(rest);
 
   if (notifications) {
+    // Newest first.
     const sorted = [...notifications].sort(
-      (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
     );
     result.unSeenNotifications = sorted.filter((n) => !n.seen).map(oldNotification);
     result.seenNotifications = sorted.filter((n) => n.seen).map(oldNotification);

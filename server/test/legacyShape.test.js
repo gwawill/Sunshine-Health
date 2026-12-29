@@ -38,7 +38,7 @@ test("legacyUser has no notification arrays when none are given", () => {
   assert.equal(out.seenNotifications, undefined);
 });
 
-test("legacyUser splits notifications into the two old arrays, oldest first", () => {
+test("legacyUser splits notifications into the two old arrays, newest first", () => {
   const notes = [
     { type: "b", message: "second", seen: false, createdAt: "2026-01-02", onClickPath: "/x", data: null },
     { type: "a", message: "first", seen: false, createdAt: "2026-01-01", onClickPath: null, data: { k: 1 } },
@@ -46,8 +46,8 @@ test("legacyUser splits notifications into the two old arrays, oldest first", ()
   ];
   const out = legacyUser(user, notes);
   assert.deepEqual(out.unSeenNotifications, [
-    { id: undefined, type: "a", message: "first", data: { k: 1 }, onClickPath: undefined },
     { id: undefined, type: "b", message: "second", data: undefined, onClickPath: "/x" },
+    { id: undefined, type: "a", message: "first", data: { k: 1 }, onClickPath: undefined },
   ]);
   assert.deepEqual(out.seenNotifications, [
     { id: undefined, type: "c", message: "old", data: undefined, onClickPath: "/y" },

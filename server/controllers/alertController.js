@@ -41,7 +41,8 @@ export const listAlerts = async (req, res) => {
     }
 
     const [open, done] = await Promise.all([
-      prisma.alert.findMany({ where: { ...where, status: "open" }, orderBy: { createdAt: "asc" }, select: ALERT_SELECT }),
+      // Open alerts first, then acknowledged ones. Newest first in each.
+      prisma.alert.findMany({ where: { ...where, status: "open" }, orderBy: { createdAt: "desc" }, select: ALERT_SELECT }),
       prisma.alert.findMany({ where: { ...where, status: "acknowledged" }, orderBy: { acknowledgedAt: "desc" }, take: 50, select: ALERT_SELECT }),
     ]);
     // Where the doctor can see the details (the review of that chat).
