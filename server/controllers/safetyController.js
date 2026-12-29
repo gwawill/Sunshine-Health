@@ -10,6 +10,7 @@ const serverError = (res, err) =>
 
 const LEVELS = ["low", "medium", "high"];
 const AUDIT_PAGE_SIZE = 50;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 //************** RIGHT / WRONG MARKS PER RISK LEVEL ***********/
 // From the doctors' reviews of the AI's risk level (spec story 6).
@@ -98,13 +99,23 @@ export const putSettings = async (req, res) => {
 export const getAudit = async (req, res) => {
   try {
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
+    //Optional: only who opened one patient's data (spec B13, T29).
+    const patientId = req.query.patientId ? String(req.query.patientId) : null;
+    if (patientId && !UUID_PATTERN.test(patientId)) {
+      return res.status(422).json({ success: false, message: "Please pick a patient from the list." });
+    }
+    const where = patientId ? { targetType: "Patient", targetId: patientId } : {};
     const [total, rows] = await Promise.all([
-      prisma.auditLog.count(),
-      prisma.auditLog.findMany({ orderBy: { at: "desc" }, skip: (page - 1) * AUDIT_PAGE_SIZE, take: AUDIT_PAGE_SIZE }),
+      prisma.auditLog.count({ where }),
+      prisma.auditLog.findMany({ where, orderBy: { at: "desc" }, skip: (page - 1) * AUDIT_PAGE_SIZE, take: AUDIT_PAGE_SIZE }),
     ]);
     const staffIds = [...new Set(rows.filter((r) => r.actorId && ["doctor", "admin"].includes(r.actorRole)).map((r) => r.actorId))];
+    const patientIds = [...new Set(rows.filter((r) => r.targetType === "Patient" && r.targetId).map((r) => r.targetId))];
     const names = new Map(
-      (await prisma.user.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])
+      (await prisma.user.findMany({ where: { id: { in: [...staffIds, ...patientIds] } }, select: { id: true, name: true } })).map((u) => [
+        u.id,
+        u.name,
+      ])
     );
     const data = rows.map((r) => ({
       id: r.id,
@@ -114,6 +125,8 @@ export const getAudit = async (req, res) => {
       action: r.action,
       targetType: r.targetType,
       targetId: r.targetId,
+      //For "viewed" lines: whose data was opened.
+      patientName: r.targetType === "Patient" ? names.get(r.targetId) ?? null : null,
       provider: r.provider,
       model: r.model,
       redactions: r.redactions,

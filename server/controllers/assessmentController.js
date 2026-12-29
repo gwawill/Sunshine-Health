@@ -6,6 +6,7 @@ import {
   DOCTOR_SUMMARY_SELECT,
 } from "../lib/assessment.js";
 import { InvalidAnswersError } from "../lib/scoring.js";
+import { logPatientView } from "../lib/viewLog.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,6 +73,7 @@ export const getBookingAssessment = async (req, res) => {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       select: {
+        userId: true,
         doctor: { select: { userId: true } },
         assessment: { select: DOCTOR_SUMMARY_SELECT },
       },
@@ -85,6 +87,9 @@ export const getBookingAssessment = async (req, res) => {
         message: "You can only see your own patients' check-ins.",
       });
     }
+
+    //Who opened this patient's data (spec B13). Before the data is sent.
+    await logPatientView({ actorId: req.userId, actorRole: "doctor", patientId: booking.userId, kind: "scores" });
 
     return res.status(200).json({
       success: true,

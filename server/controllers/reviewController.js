@@ -1,6 +1,7 @@
 import prisma from "../lib/db.js";
 import { writeAudit } from "../lib/audit.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
+import { logPatientView } from "../lib/viewLog.js";
 import { checkReview, approveReview, currentPlanOf, ReviewError } from "../lib/plans.js";
 
 const UUID_PATTERN =
@@ -93,6 +94,8 @@ export const getAnalysis = async (req, res) => {
     const own = await loadOwnAnalysis(req);
     if (!own) return res.status(404).json({ success: false, message: "Summary not found." });
     const a = own.analysis;
+    //Who opened this patient's data (spec B13). Before the data is sent.
+    await logPatientView({ actorId: req.userId, actorRole: "doctor", patientId: a.patientId, kind: "summary" });
     const approvedPlan = a.plans[0]
       ? await currentPlanOfVersion(a.patientId, a.plans[0].version)
       : null;

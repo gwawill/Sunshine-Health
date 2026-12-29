@@ -1,5 +1,6 @@
 import prisma from "../lib/db.js";
 import { chatRole } from "../lib/chatRules.js";
+import { logPatientView } from "../lib/viewLog.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,9 +19,13 @@ export const getChatMessages = async (req, res) => {
       : null;
 
     // Same answer for "not found" and "not yours": no hints to strangers.
-    if (!chatRole(booking, req.userId)) {
+    const role = chatRole(booking, req.userId);
+    if (!role) {
       return res.status(404).json({ success: false, message: "Appointment not found." });
     }
+    //Who opened this patient's data (spec B13). The patient's own view is
+    //not logged. Before the data is sent.
+    await logPatientView({ actorId: req.userId, actorRole: role, patientId: booking.userId, kind: "chat" });
 
     // The text is decrypted on read (lib/fieldCrypto.js).
     const messages = await prisma.chatMessage.findMany({

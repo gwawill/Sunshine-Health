@@ -2,6 +2,7 @@ import prisma from "../lib/db.js";
 import { writeAudit } from "../lib/audit.js";
 import { currentPlanOf } from "../lib/plans.js";
 import { accessForPatient } from "../lib/careAccess.js";
+import { logPatientView } from "../lib/viewLog.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import {
   bookFollowUp,
@@ -98,6 +99,8 @@ export const getBookingPlan = async (req, res) => {
     //who they are for the patient now (spec B12): current doctor the current
     //plan, former doctor the plan from the end of their care, else none.
     const access = await accessForPatient(prisma, booking.doctorId, booking.userId);
+    //Who opened this patient's data (spec B13). Before the data is sent.
+    await logPatientView({ actorId: req.userId, actorRole: "doctor", patientId: booking.userId, kind: "plan" });
     const plan =
       access.kind === "current"
         ? await currentPlanOf(prisma, booking.userId)

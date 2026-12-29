@@ -236,4 +236,31 @@ describe("Care journey", { testIsolation: false }, () => {
     cy.visitAs(doctor, `/doctor/patients/${seed.patientId}`);
     cy.contains("when the patient moved to another doctor.");
   });
+
+  it("the admin sees who opened the patient's data (T29)", () => {
+    const { doctor, patient, admin } = seed.users;
+    // Doctor A opens the booking's scores; the patient opens their own chat.
+    cy.api("GET", `/care/bookings/${bookingId}/assessment`, null, doctor).its("status").should("eq", 200);
+    cy.api("GET", `/care/chat/${bookingId}/messages`, null, patient).its("status").should("eq", 200);
+
+    cy.api("GET", `/admin/safety/audit?patientId=${seed.patientId}`, null, admin).then((r) => {
+      expect(r.status, JSON.stringify(r.body)).to.eq(200);
+      const lines = r.body.data;
+      // Every line is about this patient, and none is the patient's own view.
+      lines.forEach((l) => {
+        expect(l.targetId).to.eq(seed.patientId);
+        expect(l.actorRole).not.to.eq("patient");
+      });
+      // Doctor A opened all five kinds in this journey.
+      const byA = new Set(lines.filter((l) => l.actorName === doctor.name).map((l) => l.action));
+      ["progress", "scores", "plan", "chat", "summary"].forEach((kind) => expect(byA).to.include(`patient_data.view_${kind}`));
+    });
+
+    // The admin page: pick the patient, read the lines.
+    cy.visitAs(admin, "/admin/safety");
+    cy.contains(".ant-tabs-tab", "Audit log").click();
+    cy.get('input[aria-label="Filter by patient"]').click({ force: true }).type(patient.email, { force: true });
+    cy.get(".ant-select-dropdown:visible").contains(".ant-select-item-option", patient.email).click();
+    cy.contains(`Opened the progress page of ${patient.name}`);
+  });
 });

@@ -4,6 +4,7 @@
 import prisma from "../lib/db.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import { accessForPatient, shownAt } from "../lib/careAccess.js";
+import { logPatientView } from "../lib/viewLog.js";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,6 +66,9 @@ export const getPatientProgress = async (req, res) => {
         select: { version: true, approvedAt: true, doctor: { select: { firstName: true, lastName: true } }, tasks: { orderBy: { sortOrder: "asc" }, select: { text: true, doneDates: true } } },
       }),
     ]);
+
+    //Who opened this patient's data (spec B13). Before the data is sent.
+    await logPatientView({ actorId: req.userId, actorRole: "doctor", patientId, kind: "progress" });
 
     return res.status(200).json({
       success: true,

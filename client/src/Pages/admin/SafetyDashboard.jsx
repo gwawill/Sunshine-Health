@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Button, InputNumber, Popconfirm, Table, Tabs, Tag as AntTag } from "antd";
+import { Button, InputNumber, Popconfirm, Select, Table, Tabs, Tag as AntTag } from "antd";
 import { Card, PageHeader, Stat, Tag } from "../../components/theme/Blocks";
 import moment from "moment";
 import toast from "react-hot-toast";
 import Layout from "../../components/Layout";
 import { acknowledgeAlert, getSafety, saveSafetySettings } from "../../api/care";
+import { getAllUser } from "../../api/api";
 
 // The admin safety dashboard (spec story 10).
 
@@ -190,32 +191,73 @@ const Overdue = () => {
   return <Table className="sh-table" columns={columns} dataSource={rows} rowKey="id" locale={{ emptyText: "No late reviews." }} />;
 };
 
+// "Viewed" lines (T29): what kind of patient data was opened.
+const VIEW_KINDS = {
+  "patient_data.view_progress": "progress page",
+  "patient_data.view_scores": "booking scores",
+  "patient_data.view_plan": "plan",
+  "patient_data.view_chat": "chat history",
+  "patient_data.view_summary": "chat summary",
+};
+
 // ---- the audit log ----
 const AuditLog = () => {
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
+  // Filter: who opened one patient's data (spec B13).
+  const [patients, setPatients] = useState([]);
+  const [patientId, setPatientId] = useState(null);
 
   useEffect(() => {
-    getSafety("audit", { page })
+    getAllUser()
+      .then((r) => setPatients(r.data.filter((u) => !u.isAdmin && !u.isDoctor)))
+      .catch(() => toast.error("Could not load the patients."));
+  }, []);
+
+  useEffect(() => {
+    getSafety("audit", patientId ? { page, patientId } : { page })
       .then((r) => {
         setRows(r.data);
         setTotal(r.total);
         setPageSize(r.pageSize);
       })
       .catch((err) => toast.error(err.response?.data?.message || "Could not load the audit log."));
-  }, [page]);
+  }, [page, patientId]);
 
   const columns = [
     { title: "When", dataIndex: "at", render: fmt },
     { title: "Who", dataIndex: "actorRole", render: (role, r) => (r.actorName ? `${r.actorName} (${role})` : role) },
     { title: "Action", dataIndex: "action", render: (a) => <code>{a}</code> },
     { title: "Outcome", dataIndex: "outcome", render: (o) => <AntTag color={o === "ok" ? "green" : "red"}>{o}</AntTag> },
-    { title: "Details", dataIndex: "id", render: (id, r) => [r.targetType, r.model, r.redactions !== null ? `${r.redactions} PHI removed` : null, r.durationMs !== null ? `${r.durationMs} ms` : null].filter(Boolean).join(" · ") },
+    {
+      title: "Details",
+      dataIndex: "id",
+      render: (id, r) =>
+        VIEW_KINDS[r.action]
+          ? `Opened the ${VIEW_KINDS[r.action]} of ${r.patientName ?? "a deleted patient"}`
+          : [r.targetType, r.model, r.redactions !== null ? `${r.redactions} PHI removed` : null, r.durationMs !== null ? `${r.durationMs} ms` : null].filter(Boolean).join(" · ") },
   ];
   return (
-    <Table
+    <>
+      <div className="sh-actions" style={{ marginBottom: 12 }}>
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          style={{ minWidth: 280 }}
+          placeholder="Who opened this patient's data?"
+          aria-label="Filter by patient"
+          value={patientId}
+          onChange={(v) => {
+            setPatientId(v ?? null);
+            setPage(1);
+          }}
+          options={patients.map((p) => ({ value: p._id, label: `${p.name} (${p.email})` }))}
+        />
+      </div>
+      <Table
       className="sh-table"
       columns={columns}
       dataSource={rows}
@@ -223,7 +265,8 @@ const AuditLog = () => {
       size="small"
       scroll={{ x: "max-content" }}
       pagination={{ current: page, pageSize, total, showSizeChanger: false, onChange: setPage }}
-    />
+      />
+    </>
   );
 };
 
