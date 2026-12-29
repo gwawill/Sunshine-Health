@@ -734,6 +734,46 @@ like a real service (spec B14).
   - Lint. Regression check.
 - Spec: B15.
 
+## Phase 13 — The patient picks the referral time (added 2026-12-29)
+
+On a referral, the first doctor picked a time in the new doctor's
+calendar without seeing it. The new doctor could reject it, and everyone
+started over. Now the patient picks the time when they confirm (spec B16).
+
+### T33 — The patient picks the time of a referral
+
+- Needs: T32
+- Do:
+  - Server: `POST /care/bookings/:id/referral` takes only `doctorId`.
+    The referral is saved as today (`pending`, not confirmed), but with
+    no time yet: `startAt` and `endAt` are empty, `date` and `time` are
+    empty text.
+  - Server: `POST /care/referrals/:bookingId/confirm` now takes `date`
+    and `time`. It checks the time is in the future, within a year, and
+    free for the new doctor and the patient (the same check as a
+    follow-up). Then it saves the time and the confirmation together.
+    It also links valid PHQ-9 and GAD-7 answers, like a follow-up.
+  - A referral that already has a time (made before this step) can
+    still be confirmed without one.
+  - The patient's notification no longer names a time. It says to pick
+    one in their appointments.
+  - Doctor's "Next visit" card: on "Refer to another doctor", hide the
+    date and time. Show specialization and doctor only.
+  - Patient's appointments: a referral shows "Time not picked yet" and a
+    "Pick a time" button. It opens a small window with the new doctor's
+    name, specialization and working hours, and a date and time picker.
+  - Any list or page that shows a booking's date shows "Not picked yet"
+    when there is no time, instead of "Invalid date".
+- Check:
+  - Server unit tests: a referral without a time is saved; confirm
+    without a time fails; confirm with a busy time fails; confirm with a
+    free time saves it and tells the new doctor; an old referral with a
+    time still confirms.
+  - The new doctor does not see the referral until the patient confirms.
+  - The follow-up still needs a date and time, as today.
+  - Lint. Regression check.
+- Spec: Story 9. FR-022. B16.
+
 ---
 
 ## Order at a glance
@@ -751,6 +791,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T28                                   Phase 10: who sees patient data
             -> T29 -> T30                            Phase 11: HIPAA safeguards
             -> T31 -> T32                            Phase 12: public landing page
+            -> T33                                   Phase 13: patient picks the referral time
 ```
 
 We do them one by one, in this order, even where two could run side by side.

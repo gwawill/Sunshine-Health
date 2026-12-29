@@ -165,8 +165,9 @@ If the two disagree, `spec/spec.md` wins.
     Mood 1 or self-harm above 0 starts a high-risk alert.
     Two missed check-ins in a row: the doctor is told.
 12. **Next visit.** The doctor books a follow-up (starts `approved`)
-    or refers to another doctor by specialization (starts `pending`,
-    the patient confirms). The cycle starts again.
+    or refers to another doctor by specialization (starts `pending`;
+    the patient picks the time and confirms, see `spec/spec.md` B16).
+    The cycle starts again.
 13. **Admin.** Approves doctors (as today). Sees the doctors' right/wrong marks.
     Only the admin changes the risk threshold. Sees the audit log,
     overdue reviews and open alerts.
@@ -192,6 +193,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows.
-- `spec/tasks.md` — the steps, T00 to T32 (T23 and T24 removed). Do them in order.
+- `spec/tasks.md` — the steps, T00 to T33 (T23 and T24 removed). Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.

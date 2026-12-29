@@ -323,7 +323,8 @@ Acceptance:
 1. The doctor can book the next visit from the review screen.
    It is created as `approved`. The patient is told.
 2. The doctor can refer the patient to another doctor by specialization.
-   A `pending` booking is made with the new doctor. The patient confirms it.
+   A `pending` booking is made with the new doctor, with no time yet.
+   The patient picks the time and confirms it (B16).
 3. The new doctor sees the scores and the current plan.
    When the new doctor approves a plan, the first doctor's view of the
    patient's data stops at that moment (B12, item 1).
@@ -389,6 +390,7 @@ Acceptance:
 - **FR-020** Every route checks the user's role and ownership of the data.
 - **FR-021** Daily task reminders, weekly check-in, disengagement notice.
 - **FR-022** Doctor can book a follow-up or refer by specialization.
+  On a referral, the patient picks the time (B16).
 - **FR-023** Admin sets the risk threshold. Changes are logged.
 - **FR-024** All current features keep working (rule A1).
 
@@ -578,3 +580,19 @@ show prices and screens of their app. We redesign the page (planned as T32).
    only with `REACT_APP_DEMO_CONTENT=true`.
 5. **Not now.** A free check-in before sign-up, video visits, and messages
    between visits were discussed and not chosen.
+
+## B16. Decisions (2026-12-29, referral time)
+
+On a referral, the first doctor picked the date and time. But they could
+not see the new doctor's calendar. The new doctor could reject the time,
+and the referral had to start again. Planned as T33.
+
+1. **The doctor picks who, not when.** The first doctor picks only the
+   specialization and the new doctor.
+2. **The patient picks when.** The patient picks the date and time when
+   they confirm the referral. They see the new doctor's working hours.
+   The time must be free for both, as with any booking.
+3. **Nothing else changes.** The referral still starts `pending`. The new
+   doctor still sees it only after the patient confirms, and still
+   accepts or rejects it. A follow-up is still booked by the doctor with
+   a date and time.

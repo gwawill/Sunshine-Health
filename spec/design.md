@@ -279,7 +279,7 @@ Added in later tasks. All optional.
 | --- | --- | --- |
 | status | text | Adds `completed`, `missed` |
 | assessmentId | uuid → Assessment | The assessment used for this booking |
-| startAt | timestamptz | Real start time, built from `date` + `time` |
+| startAt | timestamptz | Real start time, built from `date` + `time`. Empty on a referral until the patient picks a time |
 | endAt | timestamptz | `startAt` + 60 minutes |
 | chatStartedAt | timestamptz | First message time |
 | chatEndedAt | timestamptz | |
@@ -472,7 +472,8 @@ stateDiagram-v2
 ```
 
 - A follow-up booked by the doctor starts at `approved`.
-- A referral starts at `pending`, and waits for the patient to confirm.
+- A referral starts at `pending`, with no time yet. The patient picks
+  the time when they confirm it (spec B16).
 
 ---
 
@@ -762,8 +763,8 @@ Old routes keep their paths and answers.
 | `GET /care/patients/:patientId/progress` | current doctor: all; former doctor: up to the end of their care (spec B12) | Trends, moods, tasks |
 | `GET /care/bookings/:id/plan` | doctor of the booking: current plan if current, last plan from their time if former (spec B12) | The patient's plan |
 | `POST /care/bookings/:id/follow-up` | doctor (own) | Book the next visit |
-| `POST /care/bookings/:id/referral` | doctor (own) | Refer to another doctor |
-| `POST /care/referrals/:bookingId/confirm` | patient | Confirm a referral |
+| `POST /care/bookings/:id/referral` | doctor (own) | Refer to another doctor (`doctorId` only, no time) |
+| `POST /care/referrals/:bookingId/confirm` | patient | Pick the time (`date`, `time`) and confirm a referral |
 
 ### 9.3 Alert routes (`/alerts`)
 
