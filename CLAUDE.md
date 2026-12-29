@@ -176,6 +176,10 @@ If the two disagree, `spec/spec.md` wins.
     another doctor approved a plan, and nothing after. A doctor who never
     treated the patient sees only the scores sent with the booking.
     See `spec/spec.md` B12.
+15. **HIPAA safeguards in the app** (decided 2026-12-29). The audit log
+    records who opened patient data. The website logs out after 15 minutes
+    without activity. Doctors and admins also type a code sent by email
+    when they log in. See `spec/spec.md` B13.
 
 There is **no on-call doctor**. The booked doctor gets alerts first.
 The admin is the backup.
@@ -184,6 +188,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows.
-- `spec/tasks.md` — the steps, T00 to T28 (T23 and T24 removed). Do them in order.
+- `spec/tasks.md` — the steps, T00 to T31 (T23 and T24 removed). Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.

@@ -502,3 +502,44 @@ The user made these changes after T08:
      If the first doctor gets an open booking with the patient again,
      they are current again.
    - The admin's access does not change.
+
+## B13. Decisions (2026-12-29, later)
+
+The HIPAA Security Rule asks for safeguards inside our own app
+(45 CFR 164.312). BAAs with other companies do not cover these.
+Three were missing.
+
+1. **Log who opened patient data** (planned as T29). HIPAA requires audit
+   controls. Today the audit log records changes, but not who looked.
+   - Every time a doctor or admin opens a patient's data, the audit log
+     gets one line: who (user and role), which patient, what kind of data,
+     and when. Never the data itself.
+   - Covered: the progress page, a booking's scores, a booking's plan,
+     a chat history, and a chat summary.
+   - A patient opening their own data is not logged.
+   - The admin can filter the audit log by patient, to see who opened
+     that patient's data.
+2. **Log out after no activity** (planned as T30). HIPAA asks for
+   automatic log-off.
+   - After 15 minutes with no mouse or keyboard use, the website logs the
+     user out and says why.
+   - A login token works for 30 minutes. While the user is active, the
+     website gets a new one, so active users are not logged out.
+     A stolen token stops working within 30 minutes.
+   - An open chat counts as activity.
+   - The 15 and 30 minutes can be changed in `.env`.
+3. **A login code by email for doctors and admins** (planned as T31).
+   HIPAA requires checking that a user is who they say they are. A
+   password alone is weak for accounts that see many patients.
+   - After the right password, a doctor or admin gets a 6-digit code by
+     email and types it in. Then they are logged in.
+   - The code works for 10 minutes and for 5 tries. It is saved only as a
+     hash (a scrambled form that cannot be turned back).
+   - The email holds only the code. No patient data.
+   - The email is sent straight from the server, not through the queue,
+     so logging in does not depend on the worker.
+   - Patients log in with a password only, as today.
+   - No phone is needed. In development, the code arrives in the Mailtrap
+     test inbox. If email is not set up, in development the code is shown
+     in the server window; anywhere else the login is refused with a clear
+     message.
