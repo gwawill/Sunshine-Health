@@ -23,3 +23,4 @@ suggesting that the people in them endorse this app.
 | alerts.jpg | https://www.pexels.com/photo/8376243/ |
 | doctor-profile.jpg | https://www.pexels.com/photo/7904471/ |
 | not-found.jpg | https://www.pexels.com/photo/33770621/ |
+| hero-home.jpg | https://www.pexels.com/photo/smiling-young-man-lying-on-sofa-with-laptop-while-using-cellphone-6958446/ |

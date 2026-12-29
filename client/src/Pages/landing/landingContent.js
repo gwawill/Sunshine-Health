@@ -65,6 +65,13 @@ export const WHAT_TO_EXPECT = [
   { value: "14 days", label: "your questionnaire answers stay valid" },
 ];
 
+// The trust strip under the hero buttons, when demo content is off.
+export const TRUE_STATS = [
+  { value: "60 min", label: "private chat visits" },
+  { value: "24 h", label: "plan review after the visit" },
+  { value: "988", label: "crisis line always shown" },
+];
+
 export const DOCTOR_POINTS = [
   "Scores and risk flags arrive with every booking",
   "AI drafts the summary and plan. You approve.",
@@ -97,13 +104,12 @@ export const FAQ = [
 // ---------------------------------------------------------------- DEMO ----
 // Made up. Shown only with REACT_APP_DEMO_CONTENT=true. Remove before launch.
 
-export const DEMO_BADGES = ["HIPAA compliant", "Insurance accepted", "Visits within 48 hours"];
-
+// The trust strip under the hero buttons.
 export const DEMO_STATS = [
-  { value: "12,400+", label: "check-ins completed" },
   { value: "380+", label: "licensed doctors" },
-  { value: "4.9 / 5", label: "average visit rating" },
-  { value: "48 h", label: "to your first visit, on average" },
+  { value: "4.9/5", label: "visit rating" },
+  { value: "24 h", label: "to your first visit" },
+  { value: "HIPAA", label: "compliant" },
 ];
 
 export const DEMO_PLANS = [
@@ -131,8 +137,9 @@ export const DEMO_PLANS = [
   },
 ];
 
+// "avatar" names a drawing in Assets/avatars (never a photo of a real person).
 export const DEMO_REVIEWS = [
-  { name: "Jordan M.", text: "My doctor already knew how I was feeling when the chat started." },
-  { name: "Sam T.", text: "The daily tasks are small enough that I actually do them." },
-  { name: "Alex R.", text: "A real doctor approves the plan. The AI feels like a helper." },
+  { name: "Jordan M.", avatar: "jordan", text: "My doctor already knew how I was feeling when the chat started." },
+  { name: "Sam T.", avatar: "sam", text: "The daily tasks are small enough that I actually do them." },
+  { name: "Alex R.", avatar: "alex", text: "A real doctor approves the plan. The AI feels like a helper." },
 ];

@@ -11,7 +11,7 @@ describe("Landing page", () => {
   it("a visitor sees the landing page, with the 988 line and no demo content", () => {
     cy.visit("/");
     cy.location("pathname").should("eq", "/");
-    cy.contains("h1", "one small step");
+    cy.contains("h1", "with a doctor in every step");
     cy.contains("From first check-in to a plan, in four steps");
     cy.contains("Call or text").should("contain", "988");
     // The app tour shows real screens of the app (T32).
@@ -29,6 +29,22 @@ describe("Landing page", () => {
     // The questions open.
     cy.contains(".ant-collapse-header", "What does the AI do?").click();
     cy.contains("You only see the approved plan.");
+  });
+
+  it("the top bar links scroll to their sections", () => {
+    cy.visit("/");
+    cy.window().its("scrollY").should("eq", 0);
+    cy.get(".sh-land-nav").contains("a", "Privacy").click();
+    cy.location("pathname").should("eq", "/");
+    cy.window().its("scrollY").should("be.gt", 500);
+    cy.get("#privacy").then(($s) => {
+      // The section ends up just under the fixed top bar.
+      cy.wrap(Math.abs($s[0].getBoundingClientRect().top - 72)).should("be.lt", 20);
+    });
+    cy.get(".sh-land-nav").should("have.class", "sh-on");
+    // The logo goes back to the top.
+    cy.get('a[aria-label="Sunshine Health home"]').click();
+    cy.window().its("scrollY").should("be.lt", 5);
   });
 
   it("Get started leads to register, Log in to login", () => {
