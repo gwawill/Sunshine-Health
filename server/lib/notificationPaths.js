@@ -18,3 +18,8 @@ export const NOTIFICATION_PATHS = Object.freeze({
   // Anyone: the notifications page.
   NOTIFICATIONS: "/notifications",
 });
+
+// Doctor: one chat summary's review page, or the list if there is none.
+// (The review page is "/doctor/reviews/:analysisId" in client/src/App.js.)
+export const reviewPathOf = (analysisId) =>
+  analysisId ? `${NOTIFICATION_PATHS.DOCTOR_REVIEWS}/${analysisId}` : NOTIFICATION_PATHS.DOCTOR_REVIEWS;

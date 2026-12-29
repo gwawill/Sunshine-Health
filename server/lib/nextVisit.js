@@ -307,6 +307,46 @@ export const confirmReferral = async ({ db, bookingId, patientId, body, clock = 
   }
 };
 
+// The referring doctor cancels a referral that still waits for the
+// patient's time (spec B17). It has no time, chat or answers yet, so it is
+// deleted. The patient is told. Then the doctor can book again.
+export const cancelReferral = async ({ db, bookingId, doctorUserId }) => {
+  const booking = isId(bookingId)
+    ? await db.booking.findUnique({
+        where: { id: bookingId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          startAt: true,
+          referralConfirmed: true,
+          referredFrom: { select: { doctor: { select: { userId: true, firstName: true, lastName: true } } } },
+        },
+      })
+    : null;
+  // Same answer for "not found" and "not your referral".
+  if (!booking || booking.referredFrom?.doctor?.userId !== doctorUserId) throw new NextVisitError("Referral not found.", 404);
+  if (booking.status !== "pending" || booking.referralConfirmed !== false || booking.startAt) {
+    throw new NextVisitError("This referral can no longer be cancelled. The patient has already picked a time.", 409);
+  }
+  const doctor = booking.referredFrom.doctor;
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.booking.deleteMany({
+      where: { id: booking.id, status: "pending", referralConfirmed: false, startAt: null },
+    });
+    if (count === 0) throw new NextVisitError("This referral can no longer be cancelled. The patient has already picked a time.", 409);
+    await tx.notification.create({
+      data: {
+        userId: booking.userId,
+        type: "referral-cancelled",
+        message: `Dr. ${doctor.firstName} ${doctor.lastName} cancelled your referral. You do not need to pick a time for it.`,
+        onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
+      },
+    });
+    return { id: booking.id, cancelled: true };
+  });
+};
+
 // The patient adds fresh answers to an upcoming booking. They must still
 // be valid (less than 14 days old) at the visit.
 export const attachAssessment = async ({ db, bookingId, patientId, assessmentId, clock = () => new Date() }) => {

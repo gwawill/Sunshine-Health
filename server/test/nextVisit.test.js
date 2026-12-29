@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import moment from "moment";
-import { readVisitTime, needsQuestions, bookFollowUp, referPatient, confirmReferral, attachAssessment, NextVisitError } from "../lib/nextVisit.js";
+import { readVisitTime, needsQuestions, bookFollowUp, referPatient, confirmReferral, cancelReferral, attachAssessment, NextVisitError } from "../lib/nextVisit.js";
 
 const NOW = moment("2027-01-13T10:00:00").toDate();
 const inDays = (n) => moment(NOW).add(n, "days");
@@ -52,6 +52,7 @@ const fakeDb = ({ source = {}, openNext = 0, busy = 0, assessment = null, target
       count: async ({ where }) => (where.OR?.[0]?.followUpOfId ? openNext : busy),
       create: async ({ data }) => { state.created.push(data); return { id: "new", ...data }; },
       updateMany: async ({ data }) => { state.updates.push(data); return { count: 1 }; },
+      deleteMany: async ({ where }) => { state.deleted = (state.deleted ?? []).concat(where.id); return { count: 1 }; },
       update: async ({ data }) => { state.updates.push(data); return {}; },
     },
     assessment: { findFirst: async () => assessment },
@@ -187,4 +188,32 @@ test("an expired license blocks a follow-up and a referral (T27)", async () => {
   ({ state, db } = fakeDb({ target: { licenseExpiresAt: moment(NOW).startOf("day").toDate() } }));
   await referPatient({ db, bookingId: SRC, doctorUserId: "u-doc1", body: { ...slot, doctorId: DOC2 }, clock });
   assert.equal(state.created.length, 1);
+});
+
+// ---- cancel a waiting referral (B17) ----
+const fromDoc1 = { referredFrom: { doctor: { userId: "u-doc1", firstName: "A", lastName: "One" } } };
+
+test("the referring doctor cancels a waiting referral; it is deleted and the patient told", async () => {
+  const { state, db } = fakeDb({ booking: { status: "pending", referralConfirmed: false, startAt: null, ...fromDoc1 } });
+  await cancelReferral({ db, bookingId: SRC, doctorUserId: "u-doc1" });
+  assert.deepEqual(state.deleted, [SRC]);
+  assert.equal(state.notes[0].userId, "pat");
+  assert.equal(state.notes[0].type, "referral-cancelled");
+});
+
+test("cancel: only the referring doctor, and only while it waits", async () => {
+  const waiting = { status: "pending", referralConfirmed: false, startAt: null, ...fromDoc1 };
+  for (const [booking, user, status] of [
+    [waiting, "u-doc2", 404],
+    [{ ...waiting, referredFrom: null }, "u-doc1", 404],
+    [{ ...waiting, startAt: inDays(3).toDate(), referralConfirmed: true }, "u-doc1", 409],
+    [{ ...waiting, referralConfirmed: true }, "u-doc1", 409],
+    [{ ...waiting, status: "rejected" }, "u-doc1", 409],
+  ]) {
+    const { state, db } = fakeDb({ booking });
+    await assert.rejects(cancelReferral({ db, bookingId: SRC, doctorUserId: user }), (e) => e.status === status, JSON.stringify(booking));
+    assert.equal(state.deleted, undefined);
+    assert.equal(state.notes.length, 0);
+  }
+  await assert.rejects(cancelReferral({ db: fakeDb().db, bookingId: "bad", doctorUserId: "u-doc1" }), (e) => e.status === 404);
 });

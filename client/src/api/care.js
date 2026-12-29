@@ -110,6 +110,12 @@ export const confirmReferral = async (bookingId, visit = {}) => {
   return response.data;
 };
 
+// Doctor: cancel a referral that still waits for the patient's time (spec B17).
+export const cancelReferral = async (bookingId) => {
+  const response = await axios.post(`/care/referrals/${bookingId}/cancel`, {}, authHeader());
+  return response.data;
+};
+
 // Patient: add fresh answers to an upcoming booking.
 export const attachBookingAssessment = async (bookingId, assessmentId) => {
   const response = await axios.post(`/care/bookings/${bookingId}/assessment`, { assessmentId }, authHeader());

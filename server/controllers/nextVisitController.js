@@ -8,6 +8,7 @@ import {
   bookFollowUp,
   referPatient,
   confirmReferral,
+  cancelReferral,
   attachAssessment,
   NextVisitError,
 } from "../lib/nextVisit.js";
@@ -58,6 +59,18 @@ export const postConfirmReferral = async (req, res) => {
     const data = await confirmReferral({ db: prisma, bookingId: req.params.bookingId, patientId: req.userId, body: req.body });
     await writeAudit({ actorId: req.userId, actorRole: "patient", action: "booking.referral_confirm", targetType: "Booking", targetId: data.id });
     return res.status(200).json({ success: true, message: "Thank you. The new doctor will now see your request.", data });
+  } catch (err) {
+    return handle(res, err);
+  }
+};
+
+//************** DOCTOR: CANCEL A WAITING REFERRAL ***********/
+// Only the doctor who made it, only before the patient picks a time (spec B17).
+export const postCancelReferral = async (req, res) => {
+  try {
+    const data = await cancelReferral({ db: prisma, bookingId: req.params.bookingId, doctorUserId: req.userId });
+    await writeAudit({ actorId: req.userId, actorRole: "doctor", action: "booking.referral_cancel", targetType: "Booking", targetId: data.id });
+    return res.status(200).json({ success: true, message: "Referral cancelled. The patient has been told.", data });
   } catch (err) {
     return handle(res, err);
   }

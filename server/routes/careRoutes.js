@@ -14,6 +14,7 @@ import {
   postFollowUp,
   postReferral,
   postConfirmReferral,
+  postCancelReferral,
   postBookingAssessment,
   getBookingPlan,
 } from "../controllers/nextVisitController.js";
@@ -57,6 +58,7 @@ router.post("/checkins", postCheckIn);
 router.post("/bookings/:id/follow-up", requireRole("doctor"), postFollowUp);
 router.post("/bookings/:id/referral", requireRole("doctor"), postReferral);
 router.post("/referrals/:bookingId/confirm", postConfirmReferral);
+router.post("/referrals/:bookingId/cancel", requireRole("doctor"), postCancelReferral);
 router.post("/bookings/:id/assessment", postBookingAssessment);
 router.get("/bookings/:id/plan", requireRole("doctor"), getBookingPlan);
 
