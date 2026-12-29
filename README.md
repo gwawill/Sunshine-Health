@@ -19,6 +19,11 @@ The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
 
 ## Features
 
+### For visitors
+
+- A public landing page at `/` explains the service, with screens of the
+  app and the 988 crisis line. It works on a phone, with its own menu.
+
 ### For patients
 
 - Book a visit with an approved doctor.
@@ -29,7 +34,8 @@ The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
   both people are there.
 - See the care plan after the doctor approves it. Tick off daily tasks.
 - Do a short check-in each week: mood (1 to 5) and the self-harm question.
-- Confirm a referral to another doctor.
+- After a referral to another doctor, pick the date and time, then
+  confirm it. The new doctor then sees the request.
 
 ### For doctors
 
@@ -44,7 +50,8 @@ The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
   or wrong, then approve. If the AI fails, write it by hand.
 - Get alerts for high-risk patients and acknowledge them.
 - See each patient's score trends, moods and finished tasks.
-- Book a follow-up visit, or refer the patient to another doctor.
+- Book a follow-up visit with a date and time, or refer the patient to
+  another doctor. On a referral, the patient picks the time.
 
 ### For admins
 
