@@ -11,8 +11,20 @@ import { BrowserRouter } from "react-router-dom";
 import axios from "axios";
 import { Provider } from "react-redux";
 import store from "./redux/store";
+import { endSession } from "./lib/session";
 
 axios.defaults.baseURL = process.env.REACT_APP_BASE_URL;
+
+// A logged-in request refused because the token has ended (T30): log out
+// with a plain message. The session guard does the log-out.
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const sentToken = String(error.config?.headers?.Authorization ?? "").startsWith("Bearer ");
+    if (error.response?.status === 401 && sentToken && localStorage.getItem("token")) endSession("expired");
+    return Promise.reject(error);
+  }
+);
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(

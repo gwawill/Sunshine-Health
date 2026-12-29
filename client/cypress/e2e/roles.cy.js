@@ -51,4 +51,26 @@ describe("Login and roles", () => {
     cy.contains(seed.users.admin.email).should("not.exist");
     cy.contains(seed.users.doctor.email).should("not.exist");
   });
+
+  it("logs out after the idle time, and says why (T30)", () => {
+    const { doctor } = seed.users;
+    cy.visitAs(doctor, "/appointments");
+    cy.location("pathname").should("eq", "/appointments");
+    // Pretend the last activity was 16 minutes ago. The guard checks every 15 s.
+    cy.window().then((win) => win.localStorage.setItem("lastActivity", String(Date.now() - 16 * 60 * 1000)));
+    cy.location("pathname", { timeout: 25000 }).should("eq", "/login");
+    cy.contains("You were logged out after 15 minutes without activity.");
+    cy.window().its("localStorage.token").should("not.exist");
+  });
+
+  it("an active user gets a new 30-minute token (T30)", () => {
+    const { patient } = seed.users;
+    cy.api("POST", "/auth/refresh-token", {}, patient).then((r) => {
+      expect(r.status, JSON.stringify(r.body)).to.eq(200);
+      expect(r.body.idleMinutes).to.eq(15);
+      const { iat, exp } = JSON.parse(atob(r.body.token.split(".")[1]));
+      expect(exp - iat).to.eq(30 * 60);
+    });
+    cy.api("POST", "/auth/refresh-token", {}, { token: "not-a-token" }).its("status").should("eq", 401);
+  });
 });

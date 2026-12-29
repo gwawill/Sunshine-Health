@@ -393,3 +393,14 @@ export const renewLicense = async (licenseExpiresAt) => {
   );
   return response.data;
 };
+
+// ********** A NEW LOGIN TOKEN WHILE THE USER IS ACTIVE (T30) ***********/
+// Returns { token, idleMinutes, tokenMinutes }.
+export const refreshSessionToken = async () => {
+  const response = await axios.post(
+    "/auth/refresh-token",
+    {},
+    { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+  );
+  return response.data;
+};

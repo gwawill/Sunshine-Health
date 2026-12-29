@@ -1,6 +1,7 @@
-import React from "react";
-import { Form, Input, Button } from "antd";
+import React, { useState } from "react";
+import { Alert, Form, Input, Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
+import { saveSession, takeLogoutMessage } from "../lib/session";
 import SunLogo from "../components/theme/SunLogo";
 import SunPanel from "../components/theme/SunPanel";
 import loginPhoto from "../Assets/photos/login.jpg";
@@ -12,6 +13,8 @@ import { hideLoading, showLoading } from "../redux/spinnerSlice";
 const LoginPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  // Why the user was logged out, if they were (T30). Read once.
+  const [logoutMessage] = useState(takeLogoutMessage);
 
   //Form submit (Login)
   const onFinish = async (values) => {
@@ -21,9 +24,10 @@ const LoginPage = () => {
 
     try {
       dispatch(showLoading());
-      const { token } = await loginUser(data);
+      const res = await loginUser(data);
       dispatch(hideLoading());
-      localStorage.setItem("token", token);
+      // The token, and how long the user may be idle (T30).
+      saveSession(res);
       toast.success("Login Success!");
       navigate("/");
     } catch (err) {
@@ -42,6 +46,7 @@ const LoginPage = () => {
           <SunLogo size={30} />
           <h1>Welcome back</h1>
           <p>Log in to see your plan and your next visit.</p>
+          {logoutMessage && <Alert type="info" showIcon style={{ marginBottom: 16 }} message={logoutMessage} />}
           <Form name="login-form" onFinish={onFinish} layout="vertical" requiredMark={false}>
             <Form.Item
               label="Email"

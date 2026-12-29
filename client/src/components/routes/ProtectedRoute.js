@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { getUserInfo } from "../../api/api";
 import { setUser } from "../../redux/userSlice";
 import { hideLoading, showLoading } from "../../redux/spinnerSlice";
+import useSessionGuard from "./useSessionGuard";
 
 const ProtectedRoute = (props) => {
   const { user } = useSelector((state) => state.user);
@@ -11,6 +12,8 @@ const ProtectedRoute = (props) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  // Log out after no activity; keep the token fresh while active (T30).
+  useSessionGuard();
 
   //Fetch user. quiet: no loading spinner (used when the user is already shown).
   const fetchUser = async (quiet = false) => {

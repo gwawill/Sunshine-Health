@@ -11,6 +11,7 @@ import {
   bookingAppointment,
   bookingAvailability,
   userAppointments,
+  refreshToken,
 } from "../controllers/userController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 
@@ -23,6 +24,9 @@ router.post("/register", register);
 
 //Login user
 router.post("/login", login);
+
+//A new login token while the user is active (T30)
+router.post("/refresh-token", authMiddleware, refreshToken);
 
 //Get user info (for protected routes)
 router.post("/get-user-info", authMiddleware, getUserInfo);

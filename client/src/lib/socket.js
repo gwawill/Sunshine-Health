@@ -13,7 +13,8 @@ const serverOrigin = () => {
 // Opens a new connection with the login token. Close it when leaving the page.
 export const connectChat = () =>
   io(serverOrigin(), {
-    auth: { token: localStorage.getItem("token") },
+    // Read the token at each (re)connect: it is renewed every 30 minutes (T30).
+    auth: (cb) => cb({ token: localStorage.getItem("token") }),
     transports: ["websocket", "polling"],
   });
 

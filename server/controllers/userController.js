@@ -1,5 +1,4 @@
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import moment from "moment";
 import validator from "validator";
 import prisma from "../lib/db.js";
@@ -13,6 +12,7 @@ import { passwordProblem, hashPassword } from "../lib/password.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 import { needsQuestions } from "../lib/nextVisit.js";
 import cache, { DOCTOR_KEYS, clearDoctorCache } from "../lib/cache.js";
+import { signSessionToken, sessionInfo } from "../lib/session.js";
 import { readProviderForm, checkNpi, ProviderError, bookableDoctorWhere, licenseExpired } from "../lib/providerCheck.js";
 
 const UUID_PATTERN =
@@ -190,15 +190,15 @@ export const login = async (req, res, next) => {
       });
     }
 
-    //Generate token
-    const token = jwt.sign({ id: getUser.id }, process.env.JWT_SECRET, {
-      expiresIn: "1d",
-    });
+    //Generate token. It works for 30 minutes; the website gets a new one
+    //while the user is active (T30, spec B13).
+    const token = signSessionToken(getUser.id);
 
     //Login success
     return res.status(200).json({
       success: true,
       token,
+      ...sessionInfo(),
     });
   } catch (err) {
     return res.status(500).json({
@@ -588,5 +588,20 @@ export const userAppointments = async (req, res) => {
       message: "Internal Server Error!",
       error: err.message,
     });
+  }
+};
+
+//************** A NEW LOGIN TOKEN FOR AN ACTIVE USER (T30) ***********/
+// The website calls this while the user is active, before the old token
+// ends. An ended or broken token cannot get a new one (authMiddleware).
+export const refreshToken = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { id: true } });
+    if (!user) {
+      return res.status(401).json({ success: false, message: "Your session has ended. Please log in again." });
+    }
+    return res.status(200).json({ success: true, token: signSessionToken(user.id), ...sessionInfo() });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: "Internal Server Error!" });
   }
 };

@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import Layout from "../components/Layout";
 import { getChatMessages } from "../api/care";
 import { connectChat, ask } from "../lib/socket";
+import { markActivity } from "../lib/session";
 
 // The chat during an appointment (spec story 4).
 // It opens only for an accepted booking, during the booked time.
@@ -87,6 +88,14 @@ const ChatRoom = () => {
     };
   }, [bookingId]);
   /* eslint-enable react-hooks/exhaustive-deps */
+
+  // An open chat counts as activity, so nobody is logged out mid-chat (T30).
+  useEffect(() => {
+    if (status !== "open") return undefined;
+    markActivity(true);
+    const timer = setInterval(() => markActivity(true), 30 * 1000);
+    return () => clearInterval(timer);
+  }, [status]);
 
   // Keep the newest message in view.
   useEffect(() => {

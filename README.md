@@ -184,6 +184,8 @@ register a new user.
 | --- | --- |
 | `DATABASE_URL` | Supabase "Transaction pooler" address (port 6543). |
 | `JWT_SECRET` | A long random text. Signs the login tokens. |
+| `SESSION_TOKEN_MINUTES` | Optional. How long a login token works (default 30, from 5 to 240). Active users get a new one. |
+| `SESSION_IDLE_MINUTES` | Optional. The website logs out after this many minutes with no activity (default 15, from 1 to 120). Never longer than the token time. |
 | `DATA_ENCRYPTION_KEY` | 32 random bytes in base64. Encrypts sensitive fields. Keep a backup: without it, the data cannot be read. |
 | `RABBITMQ_URL` | The RabbitMQ address (`amqps://...`). |
 

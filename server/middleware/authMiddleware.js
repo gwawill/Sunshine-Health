@@ -6,8 +6,9 @@ const authMiddleware = async (req, res, next) => {
 
     jwt.verify(token, process.env.JWT_SECRET, (err, decode) => {
       if (err) {
+        //A token works for 30 minutes (T30). Say so in plain words.
         return res.status(401).json({
-          message: "Auth Failed!",
+          message: err.name === "TokenExpiredError" ? "Your session has ended. Please log in again." : "Auth Failed!",
           success: false,
         });
       } else {
