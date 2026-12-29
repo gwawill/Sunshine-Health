@@ -50,10 +50,15 @@ const NAV = [
 
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
+// The landing check of the last click, if it has not run yet.
+let cancelSettle = () => {};
+
 // Scrolls smoothly to a section. CSS scroll-margin keeps it below the top bar.
 const goTo = (e, id) => {
   e.preventDefault();
   if (e.detail > 0) e.currentTarget.blur(); // a mouse click leaves no focus box; the keyboard keeps it
+  // A new click wins: the last click's check must not pull the page back.
+  cancelSettle();
   const behavior = calm() ? "auto" : "smooth";
   if (id === "top") {
     window.scrollTo({ top: 0, behavior });
@@ -78,7 +83,12 @@ const goTo = (e, id) => {
     settle();
   };
   window.addEventListener("scrollend", once);
-  setTimeout(once, 1500);
+  const timer = setTimeout(once, 1500);
+  cancelSettle = () => {
+    done = true;
+    clearTimeout(timer);
+    window.removeEventListener("scrollend", once);
+  };
 };
 
 // Fades parts in as they scroll into view: class "sh-rv" gets "sh-in".
@@ -334,7 +344,7 @@ const LandingPage = () => {
                   Insurance accepted.
                 </h2>
               </div>
-              <p>Most people see a doctor within 48 hours of booking.</p>
+              <p>Most people see a doctor within 24 hours of booking.</p>
             </div>
             <div className="sh-land-plans">
               {DEMO_PLANS.map((p, i) => (

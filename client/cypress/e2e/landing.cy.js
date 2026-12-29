@@ -14,8 +14,9 @@ describe("Landing page", () => {
     cy.contains("h1", "Care that fits your life");
     cy.contains("From first check-in to a plan, in four steps");
     cy.contains("Call or text").should("contain", "988");
-    // The app tour shows real screens of the app (T32).
-    cy.get('#tour img[alt^="The appointment chat"]').should("be.visible");
+    // The app tour shows real screens of the app (T32). They fade in when
+    // scrolled into view, so scroll there first.
+    cy.get('#tour img[alt^="The appointment chat"]').scrollIntoView().should("be.visible");
     cy.get('#tour img[alt^="A doctor checking"]').should("exist");
     cy.get('#tour img[alt*="care plan with daily tasks"]').should("exist");
     // Without demo content: true facts in place of prices.
@@ -37,9 +38,10 @@ describe("Landing page", () => {
     cy.get(".sh-land-nav").contains("a", "Privacy").click();
     cy.location("pathname").should("eq", "/");
     cy.window().its("scrollY").should("be.gt", 500);
-    cy.get("#privacy").then(($s) => {
-      // The section ends up just under the fixed top bar.
-      cy.wrap(Math.abs($s[0].getBoundingClientRect().top - 72)).should("be.lt", 20);
+    // The section ends up just under the fixed top bar. "should" measures
+    // again until the smooth scroll is over.
+    cy.get("#privacy").should(($s) => {
+      expect(Math.abs($s[0].getBoundingClientRect().top - 72)).to.be.lt(20);
     });
     cy.get(".sh-land-nav").should("have.class", "sh-on");
     // The logo goes back to the top.
@@ -55,8 +57,8 @@ describe("Landing page", () => {
     cy.get('button[aria-label="Open menu"]').should("have.attr", "aria-expanded", "false").click();
     cy.get("#sh-land-menu").should("be.visible").contains("a", "FAQ").click();
     cy.get("#sh-land-menu").should("not.exist");
-    cy.get("#faq").then(($s) => {
-      cy.wrap(Math.abs($s[0].getBoundingClientRect().top - 72)).should("be.lt", 20);
+    cy.get("#faq").should(($s) => {
+      expect(Math.abs($s[0].getBoundingClientRect().top - 72)).to.be.lt(20);
     });
     // Escape closes it, and the menu holds Log in.
     cy.get('button[aria-label="Open menu"]').click();
