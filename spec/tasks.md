@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-29: new Phase 10 (T28, only the current doctor sees newer patient data). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -600,37 +600,46 @@ real to check. This phase adds the two US standards (spec B11, item 2):
 
 ## Phase 10 — Who sees patient data (added 2026-12-29)
 
-Today any doctor with any booking with a patient sees that patient's newer
-data forever: after a hand-off, and even after rejecting the booking.
-This phase keeps newer data for the patient's current doctor only
-(spec B12, item 1).
+Today any doctor with any booking with a patient sees all of that
+patient's data forever: after a hand-off, and even after rejecting the
+booking. This phase shows each doctor the data from their own time of
+care only (spec B12, item 1).
 
-### T28 — Only the current doctor sees newer patient data
+### T28 — A doctor sees patient data only from their time of care
 
 - Needs: T27
 - Do:
-  - One shared server check, "is this doctor the patient's current
-    doctor?", with the three ways in spec B12, item 1. It replaces
-    `doctorSeesPatient`.
+  - One shared server rule, with the three kinds of doctor in spec B12,
+    item 1: current (sees all), former (sees data up to the end of their
+    care), never treated (sees only the scores sent with the booking).
+    It replaces `doctorSeesPatient`.
+  - "End of care" for a former doctor: when another doctor first approved
+    a plan for the patient after this doctor's last visit or plan.
   - Use it in three places:
-    1. the progress page (`GET /care/patients/:patientId/progress`);
-    2. the patient's current plan on a booking
-       (`GET /care/bookings/:id/plan`);
-    3. the score trend in the doctor's appointment list (no trend for
-       patients the doctor no longer looks after).
+    1. the progress page (`GET /care/patients/:patientId/progress`):
+       a former doctor gets only scores, check-ins, plans and task ticks
+       dated up to the end of their care;
+    2. the patient's plan on a booking (`GET /care/bookings/:id/plan`):
+       a former doctor gets the last plan from their time, not the new one;
+    3. the score trend in the doctor's appointment list: cut at the same
+       date for a former doctor, none for a doctor who never treated the
+       patient.
   - The doctor's own records do not change: their bookings with the
     scores sent at booking, their chats, their reviews.
-  - Website: when the progress page is refused, show a plain message
-    ("You are not this patient's current doctor") instead of an error.
+  - Website: a former doctor's progress page says "Shown up to <date>,
+    when the patient moved to another doctor." A refused page shows a
+    plain message instead of an error.
   - Update the routes table in `design.md` (done with the spec change).
 - Check:
   - Unit tests for each case: latest plan approver; open booking;
-    referral not yet confirmed; rejected, missed and finished bookings;
+    referral not yet confirmed; rejected and never accepted bookings;
     a summary waiting for review; a hand-off before and after the new
-    doctor approves a plan.
+    doctor approves a plan; a former doctor who gets a new open booking.
+  - A former doctor sees check-ins and task ticks from before the end of
+    their care, and none from after it.
   - A browser test: after a referral and the new doctor's approved plan,
-    the first doctor cannot open the patient's progress page, but still
-    sees their own past chat and review.
+    the first doctor's progress page stops at that date, and they still
+    see their own past chat and review.
   - Regression check.
 - Spec: B12, item 1.
 

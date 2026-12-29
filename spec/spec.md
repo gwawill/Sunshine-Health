@@ -52,8 +52,8 @@ Change them only when the user agrees.
 - Emails and server logs never contain PHI.
   An email says "log in to see it", nothing more.
 - Every route checks the user's role. A user only sees their own data.
-  A doctor sees a patient's newer data only while they are the patient's
-  current doctor (B12, item 1).
+  A doctor sees a patient's data only from their own time of care
+  (B12, item 1).
 - Only our server reaches the database. Supabase's automatic public API
   is turned off, and every table has Row Level Security on as a second lock.
 
@@ -325,8 +325,8 @@ Acceptance:
 2. The doctor can refer the patient to another doctor by specialization.
    A `pending` booking is made with the new doctor. The patient confirms it.
 3. The new doctor sees the scores and the current plan.
-   When the new doctor approves a plan, the first doctor stops seeing
-   the patient's newer data (B12, item 1).
+   When the new doctor approves a plan, the first doctor's view of the
+   patient's data stops at that moment (B12, item 1).
 4. Before the next visit, the patient redoes PHQ-9 and GAD-7
    if the last one is older than 14 days.
 
@@ -470,26 +470,35 @@ The user made these changes after T08:
 
 ## B12. Decisions (2026-12-29)
 
-1. **Who may see a patient's data** (planned as T28). HIPAA's "minimum
-   necessary" idea: a doctor sees only the health data they need for care.
-   Before this, any doctor with any booking with a patient saw that
-   patient's newer data forever, even after a hand-off or a rejection.
-   - A doctor always keeps their own records: the bookings they had, the
-     scores sent with each booking, the chats they held and the reviews
-     they wrote.
-   - **Newer data** is only for the patient's **current doctor**. Newer
-     data means: the score trend, the weekly check-ins (mood), the current
-     plan, the task ticks, and the progress page.
-   - The current doctor is any of these:
+1. **Who may see a patient's data** (planned as T28).
+   This is our access policy. HIPAA does not fix one rule here: its
+   "minimum necessary" rule does not apply to sharing for treatment
+   (45 CFR 164.502(b)(2)(i)). It asks each clinic to write its own policy,
+   follow it, and record who opened what (our audit log). We choose:
+   a doctor sees the data from their own time of care, and nothing after.
+   Before this, any doctor with any booking with a patient saw all of that
+   patient's data forever, even after a hand-off or a rejection.
+   - **Current doctor.** Sees all of the patient's data, old and new.
+     The current doctor is any of these:
      1. the doctor who approved the patient's latest plan;
      2. a doctor with an open booking with the patient: `pending` or
         `approved`, and not yet ended. A referral counts only after the
         patient confirms it;
      3. a doctor with a chat summary of the patient still waiting for
         their review.
-   - So during a hand-off, both doctors see the newer data. When the new
-     doctor approves a plan, the first doctor stops seeing it, unless they
-     still have an open booking with the patient.
-   - A rejected, missed or finished booking alone gives no access to newer
-     data.
+   - **Former doctor.** A doctor who treated the patient (held a visit or
+     approved a plan) but is no longer current. Sees everything dated up to
+     the end of their care, and nothing after it. Their care ends when
+     another doctor approves a plan for the patient. This covers the score
+     trend, the weekly check-ins (mood), the plans, the task ticks and the
+     progress page.
+   - **Never treated.** A doctor whose booking with the patient was
+     rejected, or never accepted, or whose referral was not confirmed.
+     Sees only the scores sent with that booking.
+   - A doctor always keeps their own records: their bookings, the chats
+     they held and the reviews they wrote.
+   - So during a hand-off, both doctors see everything. When the new
+     doctor approves a plan, the first doctor's view stops at that moment.
+     If the first doctor gets an open booking with the patient again,
+     they are current again.
    - The admin's access does not change.
