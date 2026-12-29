@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-29 (landing page): new Phase 12 (T31, public landing page). Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-29 (landing page): new Phase 12 (T31 and T32, public landing page and its redesign). Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -711,6 +711,29 @@ like a real service (spec B14).
   - Lint. Regression check.
 - Spec: B14.
 
+### T32 — Landing page redesign, pricing and app screens
+
+- Needs: T31
+- Do:
+  - Rebuild the landing page with about six sections that each look
+    different: top part, how it works, app tour, pricing, trust and
+    privacy, questions. Bigger text, fewer background changes. Doctors
+    and reviews become one small strip.
+  - App screens: take screenshots of our own pages (plan, progress, chat,
+    check-in) from the browser-test app, with made-up test data only.
+    Save them as pictures in `Assets/`, with a note on how they were made.
+  - Pricing: plans, "insurance accepted", how soon you can see a doctor.
+    Demo content, in `landingContent.js`. Without demo content, show only
+    true facts.
+  - Keep: both main buttons, the 988 line, the demo setting.
+  - Works on a phone-sized screen.
+- Check:
+  - Browser tests updated: both buttons work, the 988 line shows, no
+    made-up content without the demo setting, a logged-in user sees home.
+  - Screenshots of the demo page at desktop and phone size, checked by eye.
+  - Lint. Regression check.
+- Spec: B15.
+
 ---
 
 ## Order at a glance
@@ -727,7 +750,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T27                                   Phase 9: real provider checks
             -> T28                                   Phase 10: who sees patient data
             -> T29 -> T30                            Phase 11: HIPAA safeguards
-            -> T31                                   Phase 12: public landing page
+            -> T31 -> T32                            Phase 12: public landing page
 ```
 
 We do them one by one, in this order, even where two could run side by side.

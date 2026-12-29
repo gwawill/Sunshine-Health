@@ -554,3 +554,27 @@ explains the service and earns trust (planned as T31).
      policies and staff training, not only BAAs.
 4. **Safety.** The 988 crisis line is always on the page, with or without
    demo content. The page never promises a diagnosis or medication.
+
+## B15. Decisions (2026-12-29, landing page redesign)
+
+The first landing page (T31) looked like a template: ten sections of the
+same white cards, small text, and no picture of the app. We compared it
+with similar services (Brightside, Talkspace, Cerebral, Headspace). They
+show prices and screens of their app. We redesign the page (planned as T32).
+
+1. **Fewer, stronger sections.** About six: top part, how it works, a tour
+   of the app, pricing, trust and privacy, questions. Each section looks
+   different. Doctors and reviews shrink to one small strip.
+2. **Screens of the app.** Real screenshots of our own pages (the plan,
+   progress, the chat, the check-in), taken with made-up test data only.
+   Never real patient data.
+3. **Pricing and how fast.** Plans with prices, "insurance accepted", and
+   how soon a patient can see a doctor. Prices and access times are made
+   up for now, so they are demo content (B14, item 3). Without demo
+   content, the page shows only true facts, such as "your doctor reviews
+   your plan within 24 hours after the visit".
+4. **Kept from B14.** "Get started" and "Join as a doctor" stay the main
+   buttons. The 988 crisis line always shows. Made-up content still shows
+   only with `REACT_APP_DEMO_CONTENT=true`.
+5. **Not now.** A free check-in before sign-up, video visits, and messages
+   between visits were discussed and not chosen.
