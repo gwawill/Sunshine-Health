@@ -80,7 +80,11 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
         </ul>
       )}
       {open ? (
-        <p className="text-muted mb-0">The next visit is booked.</p>
+        <p className="text-muted mb-0">
+          {nextVisits.some((v) => !v.startAt && v.referralConfirmed === false)
+            ? "Waiting for the patient to pick a time."
+            : "The next visit is booked."}
+        </p>
       ) : (
         <>
           <Segmented
