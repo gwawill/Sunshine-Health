@@ -94,12 +94,22 @@ test("follow-up refusals: not your patient, visit not over, already booked, time
   await assert.rejects(bookFollowUp({ db: fakeDb().db, bookingId: "bad", doctorUserId: "u-doc1", body: slot, clock }), (e) => e.status === 404);
 });
 
-test("a referral starts pending and unconfirmed, with the new doctor", async () => {
+test("a referral starts pending, unconfirmed and with no time, with the new doctor (B16)", async () => {
   const { state, db } = fakeDb();
+  // A time sent by an old page is ignored.
   await referPatient({ db, bookingId: SRC, doctorUserId: "u-doc1", body: { ...slot, doctorId: DOC2 }, clock });
   const b = state.created[0];
-  assert.deepEqual({ status: b.status, referralConfirmed: b.referralConfirmed, referredFromId: b.referredFromId, doctorId: b.doctorId }, { status: "pending", referralConfirmed: false, referredFromId: SRC, doctorId: DOC2 });
-  assert.match(state.notes[0].message, /referred you to Dr\. B Two \(Psychiatry\).*confirm/);
+  assert.deepEqual(
+    { status: b.status, referralConfirmed: b.referralConfirmed, referredFromId: b.referredFromId, doctorId: b.doctorId, startAt: b.startAt, endAt: b.endAt, date: b.date, time: b.time },
+    { status: "pending", referralConfirmed: false, referredFromId: SRC, doctorId: DOC2, startAt: null, endAt: null, date: "", time: "" }
+  );
+  assert.match(state.notes[0].message, /referred you to Dr\. B Two \(Psychiatry\)\. Please pick a time/);
+});
+
+test("a referral needs only the doctor, not a time", async () => {
+  const { state, db } = fakeDb();
+  await referPatient({ db, bookingId: SRC, doctorUserId: "u-doc1", body: { doctorId: DOC2 }, clock });
+  assert.equal(state.created.length, 1);
 });
 
 test("referral refusals: unapproved doctor, the same doctor, the patient themselves", async () => {
@@ -110,14 +120,49 @@ test("referral refusals: unapproved doctor, the same doctor, the patient themsel
   }
 });
 
-test("the patient confirms their referral; the new doctor is told", async () => {
-  const { state, db } = fakeDb({ booking: { status: "pending", referralConfirmed: false, doctor: { userId: "u-doc2" } } });
+// A referral waiting for the patient, with no time yet (B16).
+const waiting = (more = {}) => ({ booking: { status: "pending", referralConfirmed: false, startAt: null, doctorId: DOC2, doctor: { userId: "u-doc2" } }, ...more });
+
+test("the patient picks a free time and confirms; the time is saved and the new doctor is told", async () => {
+  const { state, db } = fakeDb(waiting({ assessment: { id: "as-1" } }));
+  await confirmReferral({ db, bookingId: SRC, patientId: "pat", body: slot, clock });
+  const u = state.updates[0];
+  assert.equal(u.referralConfirmed, true);
+  assert.equal(moment(u.startAt).format("DD-MM-YYYY HH:mm"), `${slot.date} 11:00`);
+  assert.equal(u.endAt - u.startAt, 60 * 60 * 1000);
+  assert.equal(u.assessmentId, "as-1");
+  assert.equal(typeof u.date, "string");
+  assert.equal(state.notes[0].userId, "u-doc2");
+});
+
+test("confirming without a time, with a past time, or with a busy time fails", async () => {
+  for (const [more, body, status] of [
+    [{}, {}, 422],
+    [{}, { date: inDays(-1).format("DD-MM-YYYY"), time: "10:00" }, 422],
+    [{ busy: 1 }, slot, 409],
+  ]) {
+    const { state, db } = fakeDb(waiting(more));
+    await assert.rejects(confirmReferral({ db, bookingId: SRC, patientId: "pat", body, clock }), (e) => e.status === status, JSON.stringify(body));
+    assert.equal(state.updates.length, 0);
+    assert.equal(state.notes.length, 0);
+  }
+});
+
+test("only the patient can confirm, and only a waiting referral", async () => {
+  await assert.rejects(confirmReferral({ db: fakeDb(waiting()).db, bookingId: SRC, patientId: "someone-else", body: slot, clock }), (e) => e.status === 404);
+  const normal = fakeDb({ booking: { status: "pending", referralConfirmed: null, startAt: null } });
+  await assert.rejects(confirmReferral({ db: normal.db, bookingId: SRC, patientId: "pat", body: slot, clock }), (e) => e.status === 409);
+  const rejected = fakeDb({ booking: { status: "rejected", referralConfirmed: false, startAt: null } });
+  await assert.rejects(confirmReferral({ db: rejected.db, bookingId: SRC, patientId: "pat", body: slot, clock }), (e) => e.status === 409);
+});
+
+test("a referral made before B16, with a time, still confirms without one", async () => {
+  const { state, db } = fakeDb({ booking: { status: "pending", referralConfirmed: false, startAt: inDays(5).toDate(), doctor: { userId: "u-doc2" } } });
   await confirmReferral({ db, bookingId: SRC, patientId: "pat", clock });
   assert.deepEqual(state.updates[0], { referralConfirmed: true });
   assert.equal(state.notes[0].userId, "u-doc2");
-  await assert.rejects(confirmReferral({ db, bookingId: SRC, patientId: "someone-else", clock }), (e) => e.status === 404);
-  const normal = fakeDb({ booking: { status: "pending", referralConfirmed: null } });
-  await assert.rejects(confirmReferral({ db: normal.db, bookingId: SRC, patientId: "pat", clock }), (e) => e.status === 409);
+  const past = fakeDb({ booking: { status: "pending", referralConfirmed: false, startAt: inDays(-1).toDate(), doctor: { userId: "u-doc2" } } });
+  await assert.rejects(confirmReferral({ db: past.db, bookingId: SRC, patientId: "pat", clock }), (e) => e.status === 409);
 });
 
 test("fresh answers are attached only if still valid at the visit", async () => {

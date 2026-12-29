@@ -2,14 +2,15 @@
 //
 //   Follow-up: the doctor books the next visit with themselves.
 //              It starts "approved". The patient is told.
-//   Referral:  the doctor books a visit with another doctor.
-//              It starts "pending" and unconfirmed. The new doctor sees it
-//              only after the patient confirms it.
+//   Referral:  the doctor picks another doctor, but not the time.
+//              It starts "pending", unconfirmed and with no time. The
+//              patient picks the time when they confirm it (spec B16).
+//              The new doctor sees it only after that.
 //   Questions: PHQ-9 and GAD-7 must be less than 14 days old at the visit.
 //              If the patient's answers will be too old, the booking has no
 //              assessment until the patient fills them in again.
 //
-// Both kinds check that the doctor and the patient are free at that time.
+// Both kinds check that the doctor and the patient are free at the time.
 
 import moment from "moment";
 import { windowFromForm, InvalidTimeError } from "./appointmentTime.js";
@@ -163,8 +164,8 @@ export const bookFollowUp = async ({ db, bookingId, doctorUserId, body, clock = 
   });
 };
 
-// The doctor refers the patient to another doctor. Starts pending and
-// unconfirmed. Body: { doctorId, date, time }
+// The doctor refers the patient to another doctor. Starts pending,
+// unconfirmed and with no time. Body: { doctorId }
 export const referPatient = async ({ db, bookingId, doctorUserId, body, clock = () => new Date() }) => {
   const source = await loadSourceVisit(db, bookingId, doctorUserId);
   const target = isId(body?.doctorId)
@@ -177,18 +178,32 @@ export const referPatient = async ({ db, bookingId, doctorUserId, body, clock = 
   if (licenseExpired(target, clock())) throw new NextVisitError("This doctor cannot take new bookings right now.", 422);
   if (target.id === source.doctorId) throw new NextVisitError("To see the patient yourself, book a follow-up.", 422);
   if (target.userId === source.userId) throw new NextVisitError("A patient cannot be referred to themselves.", 422);
-  const visit = readVisitTime(body, clock());
-  return saveVisit(db, {
-    doctorId: target.id,
-    patientId: source.userId,
-    when: visit,
-    data: { status: "pending", referredFromId: source.id, referralConfirmed: false },
-    notification: {
-      userId: source.userId,
-      type: "referral-made",
-      message: `Dr. ${source.doctor.firstName} ${source.doctor.lastName} referred you to Dr. ${target.firstName} ${target.lastName} (${target.specialization}) for ${when(visit.startAt)}. Please confirm it in your appointments.`,
-      onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
-    },
+  return db.$transaction(async (tx) => {
+    const booking = await tx.booking.create({
+      data: {
+        userId: source.userId,
+        doctorId: target.id,
+        // No time yet. The old text fields cannot be empty in the table.
+        date: "",
+        time: "",
+        startAt: null,
+        endAt: null,
+        assessmentId: null,
+        status: "pending",
+        referredFromId: source.id,
+        referralConfirmed: false,
+      },
+      select: { id: true, status: true, startAt: true, endAt: true, assessmentId: true, referralConfirmed: true },
+    });
+    await tx.notification.create({
+      data: {
+        userId: source.userId,
+        type: "referral-made",
+        message: `Dr. ${source.doctor.firstName} ${source.doctor.lastName} referred you to Dr. ${target.firstName} ${target.lastName} (${target.specialization}). Please pick a time in your appointments.`,
+        onClickPath: NOTIFICATION_PATHS.PATIENT_APPOINTMENTS,
+      },
+    });
+    return booking;
   });
 };
 
@@ -208,18 +223,35 @@ const loadOwnUpcoming = async (db, bookingId, patientId, now) => {
   return booking;
 };
 
-// The patient confirms a referral. Then the new doctor sees it as a normal
-// pending request, and accepts or rejects it.
-export const confirmReferral = async ({ db, bookingId, patientId, clock = () => new Date() }) => {
-  const booking = await loadOwnUpcoming(db, bookingId, patientId, clock());
-  if (booking.referralConfirmed !== false) throw new NextVisitError("There is no referral to confirm here.", 409);
-  return db.$transaction(async (tx) => {
-    const { count } = await tx.booking.updateMany({
-      where: { id: booking.id, referralConfirmed: false, status: "pending" },
-      data: { referralConfirmed: true },
-    });
-    if (count === 0) throw new NextVisitError("There is no referral to confirm here.", 409);
-    await tx.notification.create({
+// The patient picks the time of a referral and confirms it (spec B16).
+// Then the new doctor sees it as a normal pending request, and accepts
+// or rejects it. Body: { date: "DD-MM-YYYY", time: "HH:mm" }
+// A referral made before B16 already has a time: it confirms without one.
+export const confirmReferral = async ({ db, bookingId, patientId, body, clock = () => new Date() }) => {
+  const now = clock();
+  const booking = isId(bookingId)
+    ? await db.booking.findUnique({
+        where: { id: bookingId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          startAt: true,
+          doctorId: true,
+          referralConfirmed: true,
+          doctor: { select: { userId: true, licenseExpiresAt: true } },
+        },
+      })
+    : null;
+  // Same answer for "not found" and "not yours".
+  if (!booking || booking.userId !== patientId) throw new NextVisitError("Booking not found.", 404);
+  if (booking.referralConfirmed !== false || booking.status !== "pending") {
+    throw new NextVisitError("There is no referral to confirm here.", 409);
+  }
+  if (licenseExpired(booking.doctor, now)) throw new NextVisitError("This doctor cannot take new bookings right now.", 409);
+
+  const tellDoctor = (tx) =>
+    tx.notification.create({
       data: {
         userId: booking.doctor.userId,
         type: "New-Booking-Request",
@@ -227,8 +259,52 @@ export const confirmReferral = async ({ db, bookingId, patientId, clock = () => 
         onClickPath: NOTIFICATION_PATHS.DOCTOR_APPOINTMENTS,
       },
     });
-    return { id: booking.id, referralConfirmed: true };
-  });
+
+  // Made before B16, with a time already.
+  if (booking.startAt) {
+    if (booking.startAt <= now) throw new NextVisitError("This appointment is no longer open.", 409);
+    return db.$transaction(async (tx) => {
+      const { count } = await tx.booking.updateMany({
+        where: { id: booking.id, referralConfirmed: false, status: "pending" },
+        data: { referralConfirmed: true },
+      });
+      if (count === 0) throw new NextVisitError("There is no referral to confirm here.", 409);
+      await tellDoctor(tx);
+      return { id: booking.id, referralConfirmed: true, startAt: booking.startAt };
+    });
+  }
+
+  // The patient picks the time now.
+  const visit = readVisitTime(body, now);
+  try {
+    return await db.$transaction(
+      async (tx) => {
+        if (!(await isSlotFree(tx, { doctorId: booking.doctorId, patientId, startAt: visit.startAt, endAt: visit.endAt }))) {
+          throw new NextVisitError("That time is not free for you or the doctor. Please pick another time.", 409);
+        }
+        const assessment = await assessmentValidAt(tx, patientId, visit.startAt);
+        const { count } = await tx.booking.updateMany({
+          where: { id: booking.id, referralConfirmed: false, status: "pending", startAt: null },
+          data: {
+            date: visit.date,
+            time: visit.time,
+            startAt: visit.startAt,
+            endAt: visit.endAt,
+            assessmentId: assessment?.id ?? null,
+            referralConfirmed: true,
+          },
+        });
+        if (count === 0) throw new NextVisitError("There is no referral to confirm here.", 409);
+        await tellDoctor(tx);
+        return { id: booking.id, referralConfirmed: true, startAt: visit.startAt };
+      },
+      { isolationLevel: "Serializable" }
+    );
+  } catch (err) {
+    // P2034: another booking for the same time won the race.
+    if (err?.code === "P2034") throw new NextVisitError("That time was just taken. Please pick another time.", 409);
+    throw err;
+  }
 };
 
 // The patient adds fresh answers to an upcoming booking. They must still

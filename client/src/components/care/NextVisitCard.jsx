@@ -10,13 +10,20 @@ import { bookFollowUp, referPatient } from "../../api/care";
 
 // On the review page, after approval: the doctor books the next visit
 // with themselves, or refers the patient to another doctor (spec story 9).
+// A referral has no time: the patient picks it (spec B16).
 
 const STATUS_COLOURS = { pending: "gold", approved: "green", rejected: "red", completed: "blue", missed: "default" };
 
 const VisitLine = ({ v }) => (
   <li className="mb-1">
     {v.kind === "follow-up" ? "Follow-up" : `Referral to Dr. ${v.doctor.firstName} ${v.doctor.lastName} (${v.doctor.specialization})`}{" "}
-    on <b>{moment(v.startAt).format("DD-MM-YYYY HH:mm")}</b>{" "}
+    {v.startAt ? (
+      <>
+        on <b>{moment(v.startAt).format("DD-MM-YYYY HH:mm")}</b>
+      </>
+    ) : (
+      "(the patient picks the time)"
+    )}{" "}
     <Tag color={STATUS_COLOURS[v.status]}>{v.status}</Tag>
     {v.referralConfirmed === false && <Tag>waiting for the patient</Tag>}
   </li>
@@ -48,10 +55,12 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
   const matching = doctors.filter((d) => d.specialization === specialization);
 
   const handleBook = async () => {
-    const visit = { date: moment(date, "YYYY-MM-DD").format("DD-MM-YYYY"), time };
     try {
       setSending(true);
-      const res = kind === "follow-up" ? await bookFollowUp(bookingId, visit) : await referPatient(bookingId, { ...visit, doctorId });
+      const res =
+        kind === "follow-up"
+          ? await bookFollowUp(bookingId, { date: moment(date, "YYYY-MM-DD").format("DD-MM-YYYY"), time })
+          : await referPatient(bookingId, { doctorId });
       toast.success(res.message);
       onBooked();
     } catch (err) {
@@ -107,16 +116,18 @@ const NextVisitCard = ({ bookingId, nextVisits, suggestedDate, onBooked }) => {
             </div>
           )}
 
-          <div className="d-flex flex-wrap gap-2 mb-3">
-            <DateField id="next-visit-date" style={{ maxWidth: 200 }} value={date || null} minDate={moment().format("YYYY-MM-DD")} onChange={(d) => setDate(d ?? "")} />
-            <TimeField id="next-visit-time" aria-label="Time" style={{ maxWidth: 160 }} value={time} onChange={setTime} />
-          </div>
+          {kind === "follow-up" && (
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <DateField id="next-visit-date" style={{ maxWidth: 200 }} value={date || null} minDate={moment().format("YYYY-MM-DD")} onChange={(d) => setDate(d ?? "")} />
+              <TimeField id="next-visit-time" aria-label="Time" style={{ maxWidth: 160 }} value={time} onChange={setTime} />
+            </div>
+          )}
           <p style={{ color: "var(--sh-muted)" }}>
             {kind === "follow-up"
               ? "The visit is booked as approved, and the patient is told."
-              : "The patient confirms first. Then the new doctor sees the request."}
+              : "The patient picks a time and confirms. Then the new doctor sees the request."}
           </p>
-          <Button type="primary" size="large" loading={sending} disabled={!date || !time || (kind === "referral" && !doctorId)} onClick={handleBook}>
+          <Button type="primary" size="large" loading={sending} disabled={kind === "follow-up" ? !date || !time : !doctorId} onClick={handleBook}>
             {kind === "follow-up" ? "Book follow-up" : "Make referral"}
           </Button>
         </>

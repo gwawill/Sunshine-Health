@@ -97,15 +97,16 @@ export const bookFollowUp = async (bookingId, visit) => {
   return response.data;
 };
 
-// visit: { doctorId, date: "DD-MM-YYYY", time: "HH:mm" }
+// visit: { doctorId }. The patient picks the time (spec B16).
 export const referPatient = async (bookingId, visit) => {
   const response = await axios.post(`/care/bookings/${bookingId}/referral`, visit, authHeader());
   return response.data;
 };
 
-// Patient: confirm a referral.
-export const confirmReferral = async (bookingId) => {
-  const response = await axios.post(`/care/referrals/${bookingId}/confirm`, {}, authHeader());
+// Patient: pick the time of a referral and confirm it (spec B16).
+// visit: { date: "DD-MM-YYYY", time: "HH:mm" }
+export const confirmReferral = async (bookingId, visit = {}) => {
+  const response = await axios.post(`/care/referrals/${bookingId}/confirm`, visit, authHeader());
   return response.data;
 };
 

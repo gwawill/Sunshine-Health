@@ -11,6 +11,7 @@ import emptyPicture from "../Assets/photos/empty.jpg";
 import toast from "react-hot-toast";
 import ChatLink from "../components/care/ChatLink";
 import BookingQuestions from "../components/care/BookingQuestions";
+import PickReferralTime from "../components/care/PickReferralTime";
 import { confirmReferral } from "../api/care";
 
 const Appointments = () => {
@@ -35,7 +36,8 @@ const Appointments = () => {
   }, []);
   /* eslint-enable react-hooks/exhaustive-deps */
 
-  // Confirm a referral (T19). Then the new doctor sees the request.
+  // Confirm a referral made before B16, which already has a time (T19).
+  // A new referral has no time: the patient picks it first (spec B16).
   const handleConfirm = async (record) => {
     try {
       const res = await confirmReferral(record._id);
@@ -69,11 +71,14 @@ const Appointments = () => {
     {
       title: "Date and time",
       dataIndex: "date",
-      render: (text, record) => (
-        <span style={{ whiteSpace: "nowrap" }}>
-          {moment(record.date).format("DD MMM YYYY")} · {moment(record.time).format("HH:mm")}
-        </span>
-      ),
+      render: (text, record) =>
+        record.date ? (
+          <span style={{ whiteSpace: "nowrap" }}>
+            {moment(record.date).format("DD MMM YYYY")} · {moment(record.time).format("HH:mm")}
+          </span>
+        ) : (
+          <span style={{ color: "var(--sh-muted)", whiteSpace: "nowrap" }}>Time not picked yet</span>
+        ),
     },
     {
       title: "Status",
@@ -91,7 +96,10 @@ const Appointments = () => {
       dataIndex: "actions",
       render: (text, record) => (
         <div className="d-flex flex-column gap-1 align-items-start">
-          {record.referralConfirmed === false && record.status === "pending" && (
+          {record.referralConfirmed === false && record.status === "pending" && !record.date && (
+            <PickReferralTime booking={record} onDone={fetchUserAppointments} />
+          )}
+          {record.referralConfirmed === false && record.status === "pending" && record.date && (
             <Popconfirm
               title="Confirm this referral?"
               description="The new doctor will then see your request."

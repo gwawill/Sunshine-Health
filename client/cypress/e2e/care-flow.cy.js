@@ -174,13 +174,14 @@ describe("Care journey", { testIsolation: false }, () => {
     // A second approved doctor (from a second seed).
     cy.task("seed").then((s2) => (doctorB = { ...s2.users.doctor, doctorId: s2.doctorId }));
 
-    // Doctor A refers the patient to doctor B; the patient confirms; B accepts.
+    // Doctor A refers the patient to doctor B; the patient picks the time
+    // and confirms (spec B16); B accepts.
     cy.then(() =>
-      cy.api("POST", `/care/bookings/${bookingId}/referral`, { date: tomorrow(), time: "11:00", doctorId: doctorB.doctorId }, doctor)
+      cy.api("POST", `/care/bookings/${bookingId}/referral`, { doctorId: doctorB.doctorId }, doctor)
     ).then((r) => {
       expect(r.status).to.eq(201);
       newBookingId = r.body.data.id;
-      cy.api("POST", `/care/referrals/${newBookingId}/confirm`, {}, patient).its("status").should("eq", 200);
+      cy.api("POST", `/care/referrals/${newBookingId}/confirm`, { date: tomorrow(), time: "11:00" }, patient).its("status").should("eq", 200);
       cy.api("POST", "/doctor/updateAppointmentStatus", { appointmentsId: newBookingId, status: "approved" }, doctorB).its("status").should("eq", 200);
     });
 

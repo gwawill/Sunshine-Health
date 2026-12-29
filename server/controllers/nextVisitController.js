@@ -36,14 +36,14 @@ export const postFollowUp = async (req, res) => {
 };
 
 //************** DOCTOR: REFER TO ANOTHER DOCTOR ***********/
-// Body: { doctorId, date: "DD-MM-YYYY", time: "HH:mm" }
+// Body: { doctorId }. The patient picks the time (spec B16).
 export const postReferral = async (req, res) => {
   try {
     const booking = await referPatient({ db: prisma, bookingId: req.params.id, doctorUserId: req.userId, body: req.body });
     await writeAudit({ actorId: req.userId, actorRole: "doctor", action: "booking.referral", targetType: "Booking", targetId: booking.id });
     return res.status(201).json({
       success: true,
-      message: "Referral made. The patient will be asked to confirm it.",
+      message: "Referral made. The patient will pick a time and confirm it.",
       data: booking,
     });
   } catch (err) {
@@ -51,10 +51,11 @@ export const postReferral = async (req, res) => {
   }
 };
 
-//************** PATIENT: CONFIRM A REFERRAL ***********/
+//************** PATIENT: PICK THE TIME AND CONFIRM A REFERRAL ***********/
+// Body: { date: "DD-MM-YYYY", time: "HH:mm" } (spec B16)
 export const postConfirmReferral = async (req, res) => {
   try {
-    const data = await confirmReferral({ db: prisma, bookingId: req.params.bookingId, patientId: req.userId });
+    const data = await confirmReferral({ db: prisma, bookingId: req.params.bookingId, patientId: req.userId, body: req.body });
     await writeAudit({ actorId: req.userId, actorRole: "patient", action: "booking.referral_confirm", targetType: "Booking", targetId: data.id });
     return res.status(200).json({ success: true, message: "Thank you. The new doctor will now see your request.", data });
   } catch (err) {
