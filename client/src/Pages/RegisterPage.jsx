@@ -38,7 +38,9 @@ const RegisterPage = () => {
     <div className="sh-auth">
       <div className="sh-auth-card">
         <div className="sh-auth-form">
-          <SunLogo size={30} />
+          <Link to="/" aria-label="Sunshine Health home">
+            <SunLogo size={30} />
+          </Link>
           <h1>Create your account</h1>
           <p>It takes a minute. Your health answers are kept private.</p>
           <Form name="register-form" onFinish={onFinish} layout="vertical" requiredMark={false}>

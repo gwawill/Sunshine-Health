@@ -82,7 +82,7 @@ try {
       cwd: clientDir,
       stdio: "inherit",
       shell: isWindows,
-      env: { ...process.env, REACT_APP_BASE_URL: API, BUILD_PATH: buildDir, DISABLE_ESLINT_PLUGIN: "true", GENERATE_SOURCEMAP: "false" },
+      env: { ...process.env, REACT_APP_BASE_URL: API, REACT_APP_DEMO_CONTENT: "false", BUILD_PATH: buildDir, DISABLE_ESLINT_PLUGIN: "true", GENERATE_SOURCEMAP: "false" },
     });
     if (build.status !== 0) throw new Error("the build failed");
   }

@@ -245,6 +245,7 @@ Without `SMTP_HOST`, emails fail but in-app alerts still work.
 | Key | What it is |
 | --- | --- |
 | `REACT_APP_BASE_URL` | The server's API address, for example `http://localhost:8080/api/v1`. |
+| `REACT_APP_DEMO_CONTENT` | Optional. `true` shows made-up demo content on the landing page: patient reviews, doctor cards, numbers and the "HIPAA compliant" claim. **Before launch:** leave it off, and replace or delete the demo part of `client/src/Pages/landing/landingContent.js`. The 988 crisis line always shows. Read at build time, so restart `npm start` after changing it. |
 
 ## Tests
 

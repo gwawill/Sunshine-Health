@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Alert, Form, Input, Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import { saveSession, takeLogoutMessage } from "../lib/session";
+import { AFTER_LOGIN_KEY } from "./landing/LandingPage";
 import SunLogo from "../components/theme/SunLogo";
 import SunPanel from "../components/theme/SunPanel";
 import loginPhoto from "../Assets/photos/login.jpg";
@@ -29,7 +30,10 @@ const LoginPage = () => {
       // The token, and how long the user may be idle (T30).
       saveSession(res);
       toast.success("Login Success!");
-      navigate("/");
+      // "Join as a doctor" on the landing page leads to Apply Doctor (T31).
+      const next = sessionStorage.getItem(AFTER_LOGIN_KEY);
+      sessionStorage.removeItem(AFTER_LOGIN_KEY);
+      navigate(next === "/apply-doctor" ? next : "/");
     } catch (err) {
       dispatch(hideLoading());
       toast.error(err.response?.data?.message || "Login failed.");
@@ -43,7 +47,9 @@ const LoginPage = () => {
     <div className="sh-auth">
       <div className="sh-auth-card">
         <div className="sh-auth-form">
-          <SunLogo size={30} />
+          <Link to="/" aria-label="Sunshine Health home">
+            <SunLogo size={30} />
+          </Link>
           <h1>Welcome back</h1>
           <p>Log in to see your plan and your next visit.</p>
           {logoutMessage && <Alert type="info" showIcon style={{ marginBottom: 16 }} message={logoutMessage} />}
