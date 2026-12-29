@@ -179,6 +179,10 @@ If the two disagree, `spec/spec.md` wins.
 15. **HIPAA safeguards in the app** (decided 2026-12-29). The audit log
     records who opened patient data. The website logs out after 15 minutes
     without activity. See `spec/spec.md` B13.
+16. **Public landing page** (decided 2026-12-29). Visitors see a page that
+    explains the service. Made-up demo content (reviews, numbers, "HIPAA
+    compliant") shows only with `REACT_APP_DEMO_CONTENT=true`, and must be
+    removed before launch. See `spec/spec.md` B14.
 
 There is **no on-call doctor**. The booked doctor gets alerts first.
 The admin is the backup.
@@ -187,6 +191,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows.
-- `spec/tasks.md` — the steps, T00 to T30 (T23 and T24 removed). Do them in order.
+- `spec/tasks.md` — the steps, T00 to T31 (T23 and T24 removed). Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.

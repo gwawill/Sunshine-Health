@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-29 (landing page): new Phase 12 (T31, public landing page). Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -683,6 +683,34 @@ for safeguards inside our own app. Two were missing (spec B13).
   - Regression check.
 - Spec: B13, item 2.
 
+## Phase 12 — Public landing page (added 2026-12-29)
+
+A visitor saw only a login form. A public page makes the project look
+like a real service (spec B14).
+
+### T31 — Public landing page
+
+- Needs: T30
+- Do:
+  - `/` shows the landing page to a visitor who is not logged in, and the
+    home page to a logged-in user, as today.
+  - Sections: top part with two buttons ("Get started" goes to register,
+    "Join as a doctor" goes to register then Apply Doctor), how it works
+    (4 steps), features, trust and privacy, sample doctors, patient
+    reviews, numbers, questions and answers, footer with the 988 crisis
+    line.
+  - Same Sunshine design as the other pages (`sh-` classes), and it
+    works on a phone-sized screen.
+  - All made-up content in one file (`landingContent.js`). It shows only
+    when `REACT_APP_DEMO_CONTENT=true`.
+  - README: the new setting, and what to remove before launch.
+- Check:
+  - Browser tests: a visitor sees the landing page and both buttons
+    work; a logged-in user still sees their home page; without the demo
+    setting no made-up content shows, but the 988 line does.
+  - Lint. Regression check.
+- Spec: B14.
+
 ---
 
 ## Order at a glance
@@ -699,6 +727,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T27                                   Phase 9: real provider checks
             -> T28                                   Phase 10: who sees patient data
             -> T29 -> T30                            Phase 11: HIPAA safeguards
+            -> T31                                   Phase 12: public landing page
 ```
 
 We do them one by one, in this order, even where two could run side by side.

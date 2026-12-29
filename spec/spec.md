@@ -528,3 +528,29 @@ Two were missing.
      A stolen token stops working within 30 minutes.
    - An open chat counts as activity.
    - The 15 and 30 minutes can be changed in `.env`.
+
+## B14. Decisions (2026-12-29, landing page)
+
+The app had no public page. A visitor saw only a login form, so the
+project looked like a practice app. We add a public landing page that
+explains the service and earns trust (planned as T31).
+
+1. **Who sees it.** A visitor who is not logged in sees the landing page
+   at `/`. A logged-in user sees their home page, as today.
+2. **What it holds.** A top part with the main message and two buttons
+   ("Get started" for patients, "Join as a doctor"). How it works, in four
+   steps. Features. Trust and privacy (the AI only drafts, a doctor always
+   decides). Sample doctors, patient reviews and a few numbers. Questions
+   and answers. A footer with the 988 crisis line.
+3. **Demo content, on purpose.** For now, some content is made up so the
+   demo looks finished: patient reviews, doctor cards, numbers, and the
+   "HIPAA compliant" claim. The user's company is signing the BAAs.
+   - All made-up content lives in one file.
+   - It shows only when `REACT_APP_DEMO_CONTENT=true`. Without it, the
+     page shows only true content, so nothing made up can reach a real
+     launch by accident.
+   - Before launch: turn the setting off, and replace or delete the
+     made-up content. "HIPAA compliant" also needs the risk review,
+     policies and staff training, not only BAAs.
+4. **Safety.** The 988 crisis line is always on the page, with or without
+   demo content. The page never promises a diagnosis or medication.
