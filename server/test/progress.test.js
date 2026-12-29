@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { taskCompletion, recentTrends, doctorSeesPatient } from "../controllers/progressController.js";
+import { taskCompletion, recentTrends } from "../controllers/progressController.js";
 
 const D = (s) => new Date(`${s}T00:00:00Z`);
 const NOW = new Date("2027-01-20T12:00:00Z");
@@ -29,9 +29,4 @@ test("trends: the last few scores of each patient, oldest first", async () => {
   assert.deepEqual(await recentTrends(db, []), {});
 });
 
-test("a doctor sees a patient only with a booking that is not an unconfirmed referral", async () => {
-  let asked;
-  const db = { booking: { count: async ({ where }) => { asked = where; return 0; } } };
-  assert.equal(await doctorSeesPatient(db, "d1", "p1"), false);
-  assert.deepEqual(asked.OR, [{ referralConfirmed: null }, { referralConfirmed: true }]);
-});
+// (Who may see a patient is tested in careAccess.test.js.)

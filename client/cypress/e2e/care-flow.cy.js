@@ -1,7 +1,8 @@
 // The whole care journey, in order (task T25, spec story 13):
 // booking with the questions -> doctor accepts -> chat -> finish ->
 // AI summary (fake AI) -> doctor review -> patient sees the plan ->
-// weekly check-in with high risk -> doctor acknowledges the alert.
+// weekly check-in with high risk -> doctor acknowledges the alert ->
+// hand-off to a second doctor (T28: who sees the patient's data).
 //
 // The steps share one set of test users, so they run in this order.
 
@@ -22,6 +23,8 @@ describe("Care journey", { testIsolation: false }, () => {
 
   after(() => {
     cy.task("chat:close", "patient");
+    cy.task("chat:close", "patient2");
+    cy.task("chat:close", "doctorB");
   });
 
   it("patient answers the questions and books a visit", () => {
@@ -160,5 +163,77 @@ describe("Care journey", { testIsolation: false }, () => {
       expect(r.body.data).to.have.length(1);
       expect(r.body.data[0].status).to.eq("acknowledged");
     });
+  });
+
+  it("hand-off: after the new doctor's plan, the first doctor sees data only up to then", () => {
+    const { doctor, patient } = seed.users;
+    const ymd = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+    let doctorB;
+    let newBookingId;
+
+    // A second approved doctor (from a second seed).
+    cy.task("seed").then((s2) => (doctorB = { ...s2.users.doctor, doctorId: s2.doctorId }));
+
+    // Doctor A refers the patient to doctor B; the patient confirms; B accepts.
+    cy.then(() =>
+      cy.api("POST", `/care/bookings/${bookingId}/referral`, { date: tomorrow(), time: "11:00", doctorId: doctorB.doctorId }, doctor)
+    ).then((r) => {
+      expect(r.status).to.eq(201);
+      newBookingId = r.body.data.id;
+      cy.api("POST", `/care/referrals/${newBookingId}/confirm`, {}, patient).its("status").should("eq", 200);
+      cy.api("POST", "/doctor/updateAppointmentStatus", { appointmentsId: newBookingId, status: "approved" }, doctorB).its("status").should("eq", 200);
+    });
+
+    // During the hand-off, doctor A still sees everything (no cut-off date).
+    cy.api("GET", `/care/patients/${seed.patientId}/progress`, null, doctor).then((r) => {
+      expect(r.status, JSON.stringify(r.body)).to.eq(200);
+      expect(r.body.data.shownUntil).to.eq(null);
+    });
+
+    // Doctor B's visit: chat, finish, AI summary, approve plan version 2.
+    cy.then(() => {
+      cy.task("db:startBookingNow", newBookingId);
+      cy.task("chat:join", { name: "doctorB", token: doctorB.token, bookingId: newBookingId });
+      cy.task("chat:join", { name: "patient2", token: patient.token, bookingId: newBookingId });
+      cy.task("chat:send", { name: "patient2", bookingId: newBookingId, text: "Sleep is a bit better now." });
+      cy.task("chat:finish", { name: "doctorB", bookingId: newBookingId });
+      cy.task("waitForAnalysis", { token: doctorB.token, bookingId: newBookingId }).then((idB) =>
+        cy
+          .api(
+            "POST",
+            `/care/analyses/${idB}/review`,
+            {
+              summary: "Sleep is improving.",
+              plan: { goals: ["Keep sleeping well"], patientTasks: ["Walk daily"], careSteps: ["Check sleep"], warningSigns: ["No sleep"] },
+              nextAppointmentDate: ymd(14),
+              riskMark: "right",
+            },
+            doctorB
+          )
+          .its("status")
+          .should("eq", 201)
+      );
+    });
+
+    // Doctor B sees the new plan. Doctor A's view now stops at B's plan.
+    cy.then(() => cy.api("GET", `/care/patients/${seed.patientId}/progress`, null, doctorB)).its("body.data.plan.version").should("eq", 2);
+    cy.api("GET", `/care/patients/${seed.patientId}/progress`, null, doctor).then((r) => {
+      expect(r.status, JSON.stringify(r.body)).to.eq(200);
+      expect(r.body.data.shownUntil).to.be.a("string");
+      expect(r.body.data.plan.version).to.eq(1, "A sees the plan from their time, not B's");
+      expect(r.body.data.checkIns, "the check-in from A's time is kept").to.have.length(1);
+    });
+    cy.api("GET", `/care/bookings/${bookingId}/plan`, null, doctor).then((r) => {
+      expect(r.body.data.access).to.eq("former");
+      expect(r.body.data.plan.version).to.eq(1);
+    });
+
+    // A's own records stay: their chat and their review.
+    cy.api("GET", `/care/chat/${bookingId}/messages`, null, doctor).its("status").should("eq", 200);
+    cy.api("GET", `/care/analyses/${analysisId}`, null, doctor).its("status").should("eq", 200);
+
+    // The page says where the view stops.
+    cy.visitAs(doctor, `/doctor/patients/${seed.patientId}`);
+    cy.contains("when the patient moved to another doctor.");
   });
 });

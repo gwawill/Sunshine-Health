@@ -93,9 +93,13 @@ export const checkReview = (body, analysis, now = new Date()) => {
 };
 
 // The patient's current plan, in one simple shape (or null).
-export const currentPlanOf = async (db, patientId) => {
+// until (optional, T28): the plan that was current just before that moment,
+// for a doctor who no longer treats the patient. Older versions are "replaced".
+export const currentPlanOf = async (db, patientId, until = null) => {
   const plan = await db.treatmentPlan.findFirst({
-    where: { patientId, status: "approved" },
+    where: until
+      ? { patientId, status: { in: ["approved", "replaced"] }, approvedAt: { lt: until } }
+      : { patientId, status: "approved" },
     orderBy: { version: "desc" },
     include: { tasks: { orderBy: { sortOrder: "asc" } } },
   });

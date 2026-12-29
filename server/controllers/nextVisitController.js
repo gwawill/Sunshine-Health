@@ -1,6 +1,7 @@
 import prisma from "../lib/db.js";
 import { writeAudit } from "../lib/audit.js";
 import { currentPlanOf } from "../lib/plans.js";
+import { accessForPatient } from "../lib/careAccess.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import {
   bookFollowUp,
@@ -82,6 +83,7 @@ export const getBookingPlan = async (req, res) => {
           where: { id: bookingId },
           select: {
             userId: true,
+            doctorId: true,
             referralConfirmed: true,
             doctor: { select: { userId: true } },
             assessment: { select: DOCTOR_SUMMARY_SELECT },
@@ -92,9 +94,19 @@ export const getBookingPlan = async (req, res) => {
     if (!booking || booking.doctor.userId !== req.userId || booking.referralConfirmed === false) {
       return res.status(404).json({ success: false, message: "Booking not found." });
     }
+    //The booking's own scores are always the doctor's. The plan depends on
+    //who they are for the patient now (spec B12): current doctor the current
+    //plan, former doctor the plan from the end of their care, else none.
+    const access = await accessForPatient(prisma, booking.doctorId, booking.userId);
+    const plan =
+      access.kind === "current"
+        ? await currentPlanOf(prisma, booking.userId)
+        : access.kind === "former"
+          ? await currentPlanOf(prisma, booking.userId, access.until)
+          : null;
     return res.status(200).json({
       success: true,
-      data: { plan: await currentPlanOf(prisma, booking.userId), assessment: booking.assessment ?? null },
+      data: { plan, access: access.kind, shownUntil: access.until ?? null, assessment: booking.assessment ?? null },
     });
   } catch (err) {
     return handle(res, err);

@@ -32,7 +32,12 @@ const PatientPlanButton = ({ bookingId }) => {
       <Button size="small" className="mx-2" onClick={handleOpen}>
         Plan
       </Button>
-      <Modal open={Boolean(data)} title="The patient's current plan" footer={null} onCancel={() => setData(null)}>
+      <Modal
+        open={Boolean(data)}
+        title={data?.access === "former" ? "The patient's plan from your time of care" : "The patient's current plan"}
+        footer={null}
+        onCancel={() => setData(null)}
+      >
         {data && (
           <>
             <div className="mb-3">
@@ -42,6 +47,8 @@ const PatientPlanButton = ({ bookingId }) => {
               <>
                 <p className="text-muted">
                   Version {data.plan.version}, approved {moment(data.plan.approvedAt).format("DD-MM-YYYY")}
+                  {data.shownUntil &&
+                    `. The patient moved to another doctor on ${moment(data.shownUntil).format("DD-MM-YYYY")}; newer plans are not shown.`}
                 </p>
                 {PARTS.map(([key, label]) => (
                   <div key={key} className="mb-2">
@@ -58,7 +65,14 @@ const PatientPlanButton = ({ bookingId }) => {
                 </div>
               </>
             ) : (
-              <Empty description="This patient has no approved plan yet." />
+              // Spec B12: a doctor who never treated the patient does not see their plan.
+              <Empty
+                description={
+                  data.access === "never"
+                    ? "You have not treated this patient, so their plan is not shown."
+                    : "This patient has no approved plan yet."
+                }
+              />
             )}
           </>
         )}

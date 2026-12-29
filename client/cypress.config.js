@@ -107,7 +107,8 @@ module.exports = defineConfig({
           const doctors = (await call("GET", "/admin/getAllDoctors", null, users.admin.token)).data;
           const doctor = doctors.find((d) => d.firstName === `Test${stamp}`);
           await call("POST", "/admin/changeAccountStatus", { doctorId: doctor._id, status: "approved" }, users.admin.token);
-          return { users, doctorId: doctor._id, doctorUserId: doctor.userId, doctorName: `Test${stamp} Rivera` };
+          const patientId = (await db.query(`SELECT id FROM "User" WHERE email = $1`, [users.patient.email])).rows[0].id;
+          return { users, patientId, doctorId: doctor._id, doctorUserId: doctor.userId, doctorName: `Test${stamp} Rivera` };
         },
 
         // Makes a test doctor's license expired yesterday (T27).
@@ -149,6 +150,12 @@ module.exports = defineConfig({
         async "chat:send"({ name, bookingId, text }) {
           const reply = await sockets[name].timeout(10000).emitWithAck("chat:message", { bookingId, text });
           if (!reply.ok) throw new Error(`chat send failed: ${reply.error}`);
+          return null;
+        },
+        // A doctor who joined with chat:join ends the chat (like "Finish").
+        async "chat:finish"({ name, bookingId }) {
+          const reply = await sockets[name].timeout(10000).emitWithAck("chat:finish", { bookingId });
+          if (!reply.ok) throw new Error(`chat finish failed: ${reply.error}`);
           return null;
         },
         "chat:received"(name) {

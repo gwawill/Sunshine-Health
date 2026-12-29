@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { Table } from "antd";
+import { Alert, Table } from "antd";
 import { Card, PageHeader, Tag } from "../../components/theme/Blocks";
 import progressPicture from "../../Assets/photos/progress.jpg";
 import moment from "moment";
@@ -36,10 +36,13 @@ const PatientProgress = () => {
   }, [patientId]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
+  // Refused (spec B12): a doctor who never treated this patient.
   if (error) {
     return (
       <Layout>
-        <p className="text-center mt-5">{error}</p>
+        <div style={{ maxWidth: 560, margin: "40px auto 0" }}>
+          <Card icon="ri-lock-line" title="This page is not available" sub={error} />
+        </div>
       </Layout>
     );
   }
@@ -73,6 +76,16 @@ const PatientProgress = () => {
         subtitle="Questionnaires, weekly moods and tasks since the first visit."
         image={progressPicture}
       />
+
+      {/* A former doctor sees the data up to the end of their care (spec B12). */}
+      {data.shownUntil && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginTop: 18 }}
+          message={`Shown up to ${moment(data.shownUntil).format("DD MMM YYYY")}, when the patient moved to another doctor.`}
+        />
+      )}
 
       <div className="sh-grid2">
         <Card icon="ri-line-chart-line" title="Questionnaire scores" sub="Higher is worse · PHQ-9 (depression) up to 27 · GAD-7 (anxiety) up to 21">

@@ -4,6 +4,7 @@ import { legacyDoctor, legacyBooking } from "../lib/legacyShape.js";
 import { DOCTOR_SUMMARY_SELECT } from "../lib/assessment.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 import { recentTrends } from "./progressController.js";
+import { accessForPatients } from "../lib/careAccess.js";
 import { readExpiryDate, checkNpi, ProviderError } from "../lib/providerCheck.js";
 import { writeAudit } from "../lib/audit.js";
 
@@ -177,7 +178,11 @@ export const getDoctorAppointments = async (req, res) => {
       message: "Doctor Appointments Fetched Successfully!",
       //The last few scores of each patient, for the trend line (T21)
       data: await (async () => {
-        const trends = await recentTrends(prisma, [...new Set(doctorAppointments.map((b) => b.userId))]);
+        //Only what this doctor may see (spec B12): a former doctor's trend
+        //stops at the end of their care, none if they never treated the patient.
+        const patientIds = [...new Set(doctorAppointments.map((b) => b.userId))];
+        const access = await accessForPatients(prisma, doctorAppointments[0].doctorId, patientIds);
+        const trends = await recentTrends(prisma, patientIds, 6, access);
         return doctorAppointments.map((b) => ({ ...legacyBooking(b), trend: trends[b.userId] ?? [] }));
       })(),
     });
