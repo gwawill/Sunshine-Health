@@ -116,6 +116,28 @@ const useScrolled = () => {
   return scrolled;
 };
 
+// The phone menu: open or closed. It closes on Escape, on a tap outside
+// the top bar, and when the screen gets wide enough for the full top bar.
+const PHONE_MENU_MAX = 1020;
+const usePhoneMenu = (navRef) => {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    const onTap = (e) => !navRef.current?.contains(e.target) && setOpen(false);
+    const onResize = () => window.innerWidth > PHONE_MENU_MAX && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onTap);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onTap);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open, navRef]);
+  return [open, setOpen];
+};
+
 // Props for a part that fades in. "step" staggers items in a row: 0, 1, 2 ...
 const rv = (step = 0, extra = "") => ({
   className: `sh-rv ${extra}`.trim(),
@@ -141,7 +163,9 @@ const Kicker = ({ children }) => <span className="sh-land-kicker">{children}</sp
 const LandingPage = () => {
   const navigate = useNavigate();
   const rootRef = useRef(null);
+  const navRef = useRef(null);
   const scrolled = useScrolled();
+  const [menuOpen, setMenuOpen] = usePhoneMenu(navRef);
   useReveal(rootRef);
 
   const start = () => navigate("/register");
@@ -154,7 +178,7 @@ const LandingPage = () => {
   return (
     <div className="sh-land" ref={rootRef}>
       {/* ---- top bar: fixed; clear over the photo, white after scrolling ---- */}
-      <header className={`sh-land-nav ${scrolled ? "sh-on" : ""}`}>
+      <header ref={navRef} className={`sh-land-nav ${scrolled || menuOpen ? "sh-on" : ""}`}>
         <div className="sh-land-wrap">
           <a href="#top" className="sh-land-brand" aria-label="Sunshine Health home" onClick={(e) => goTo(e, "top")}>
             <SunLogo size={30} />
@@ -173,8 +197,47 @@ const LandingPage = () => {
             <button type="button" className="sh-lbtn sh-lbtn-violet sh-lbtn-sm" onClick={start}>
               Get started
             </button>
+            <button
+              type="button"
+              className="sh-land-burger"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="sh-land-menu"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur(); // a tap leaves no focus box; the keyboard keeps it
+                setMenuOpen((o) => !o);
+              }}
+            >
+              <i className={menuOpen ? "ri-close-line" : "ri-menu-line"} aria-hidden="true"></i>
+            </button>
           </div>
         </div>
+        {/* phone menu: the same links, under the top bar */}
+        {menuOpen && (
+          <nav id="sh-land-menu" className="sh-land-menu" aria-label="Page sections">
+            {NAV.map((n) => (
+              <a
+                key={n.id}
+                href={`#${n.id}`}
+                onClick={(e) => {
+                  setMenuOpen(false);
+                  goTo(e, n.id);
+                }}
+              >
+                {n.label}
+                <i className="ri-arrow-right-s-line" aria-hidden="true"></i>
+              </a>
+            ))}
+            <div className="sh-land-menu-actions">
+              <Link to="/login" className="sh-lbtn sh-lbtn-line">
+                Log in
+              </Link>
+              <button type="button" className="sh-lbtn sh-lbtn-violet" onClick={start}>
+                Get started
+              </button>
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* ---- 1. hero: the full first screen ---- */}

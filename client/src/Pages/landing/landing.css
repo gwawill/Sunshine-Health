@@ -61,6 +61,16 @@
 .sh-land-links a:hover::after { transform: scaleX(1); }
 .sh-land-nav.sh-on .sh-land-links a:hover { color: var(--l-violet); }
 .sh-land-nav .sh-land-login { margin-right: 8px; }
+/* phone menu: a button with three lines, and a white panel under the bar */
+.sh-land-burger { display: none; width: 44px; height: 44px; margin-left: 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; align-items: center; justify-content: center; transition: background 0.2s ease; }
+.sh-land-burger:hover { background: rgba(127, 127, 127, 0.14); }
+.sh-land-menu { display: none; padding: 6px 24px 22px; background: #fff; color: var(--l-ink); border-top: 1px solid var(--l-line); box-shadow: 0 18px 30px -18px rgba(10, 22, 40, 0.35); animation: sh-menu-in 0.22s ease-out both; }
+.sh-land-menu a:not(.sh-lbtn) { display: flex; align-items: center; justify-content: space-between; padding: 15px 4px; border-bottom: 1px solid var(--l-line); color: var(--l-ink); font-size: 17px; font-weight: 600; }
+.sh-land-menu a:not(.sh-lbtn) i { color: var(--l-violet); font-size: 22px; }
+.sh-land-menu a:not(.sh-lbtn):hover { color: var(--l-violet); }
+.sh-land-menu-actions { display: none; }
+.sh-land-menu-actions .sh-lbtn { justify-content: center; text-align: center; }
+@keyframes sh-menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 
 /* 1. hero: the full first screen */
 .sh-land-hero { position: relative; height: 100vh; min-height: 640px; display: flex; flex-direction: column; overflow: hidden; background: var(--l-ink); color: #fff; }
@@ -206,6 +216,8 @@
 @media (max-width: 1020px) {
   .sh-land-wrap { width: calc(100% - 48px); }
   .sh-land-links { display: none; }
+  .sh-land-burger { display: inline-flex; }
+  .sh-land-menu { display: block; }
   .sh-land-row, .sh-land-end { grid-template-columns: 1fr; gap: 36px; }
   .sh-land-row { margin-top: 64px; }
   .sh-land-flip > :first-child { order: 0; }
@@ -222,6 +234,9 @@
   .sh-land-wrap { width: calc(100% - 32px); }
   .sh-land-timeline, .sh-land-privacy, .sh-land-expect { grid-template-columns: 1fr; }
   .sh-land-login { display: none; }
+  .sh-land-actions > .sh-lbtn-sm { display: none; }
+  /* the bar has no room for Log in and Get started here, so the menu holds them */
+  .sh-land-menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
   .sh-land-hero-body > p { font-size: 17px; }
   .sh-land-trust { gap: 8px 18px; }
 }

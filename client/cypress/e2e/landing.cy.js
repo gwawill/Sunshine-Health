@@ -47,6 +47,26 @@ describe("Landing page", () => {
     cy.window().its("scrollY").should("be.lt", 5);
   });
 
+  it("on a phone, the menu button opens the links and a link scrolls to its section", () => {
+    cy.viewport(390, 844);
+    cy.visit("/");
+    cy.get(".sh-land-links").should("not.be.visible");
+    cy.get("#sh-land-menu").should("not.exist");
+    cy.get('button[aria-label="Open menu"]').should("have.attr", "aria-expanded", "false").click();
+    cy.get("#sh-land-menu").should("be.visible").contains("a", "FAQ").click();
+    cy.get("#sh-land-menu").should("not.exist");
+    cy.get("#faq").then(($s) => {
+      cy.wrap(Math.abs($s[0].getBoundingClientRect().top - 72)).should("be.lt", 20);
+    });
+    // Escape closes it, and the menu holds Log in.
+    cy.get('button[aria-label="Open menu"]').click();
+    cy.get("body").type("{esc}");
+    cy.get("#sh-land-menu").should("not.exist");
+    cy.get('button[aria-label="Open menu"]').click();
+    cy.get("#sh-land-menu").contains("Log in").click();
+    cy.location("pathname").should("eq", "/login");
+  });
+
   it("Get started leads to register, Log in to login", () => {
     cy.visit("/");
     cy.get(".sh-land-hero").contains("button", "Get started").click();
