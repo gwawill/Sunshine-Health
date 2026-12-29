@@ -3,7 +3,6 @@
    Colors: violet is the main color (buttons, links, labels, check marks).
    Gold, from the sun, is the second color, used a little.
    Navy is only for text and the dark section, never for buttons. */
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&display=swap");
 
 .sh-land {
   --l-ink: #0a1628;
