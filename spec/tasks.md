@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-29: new Phase 10 (T28, only the current doctor sees newer patient data). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -598,6 +598,42 @@ real to check. This phase adds the two US standards (spec B11, item 2):
   - Regression check.
 - Spec: B11, item 2.
 
+## Phase 10 — Who sees patient data (added 2026-12-29)
+
+Today any doctor with any booking with a patient sees that patient's newer
+data forever: after a hand-off, and even after rejecting the booking.
+This phase keeps newer data for the patient's current doctor only
+(spec B12, item 1).
+
+### T28 — Only the current doctor sees newer patient data
+
+- Needs: T27
+- Do:
+  - One shared server check, "is this doctor the patient's current
+    doctor?", with the three ways in spec B12, item 1. It replaces
+    `doctorSeesPatient`.
+  - Use it in three places:
+    1. the progress page (`GET /care/patients/:patientId/progress`);
+    2. the patient's current plan on a booking
+       (`GET /care/bookings/:id/plan`);
+    3. the score trend in the doctor's appointment list (no trend for
+       patients the doctor no longer looks after).
+  - The doctor's own records do not change: their bookings with the
+    scores sent at booking, their chats, their reviews.
+  - Website: when the progress page is refused, show a plain message
+    ("You are not this patient's current doctor") instead of an error.
+  - Update the routes table in `design.md` (done with the spec change).
+- Check:
+  - Unit tests for each case: latest plan approver; open booking;
+    referral not yet confirmed; rejected, missed and finished bookings;
+    a summary waiting for review; a hand-off before and after the new
+    doctor approves a plan.
+  - A browser test: after a referral and the new doctor's approved plan,
+    the first doctor cannot open the patient's progress page, but still
+    sees their own past chat and review.
+  - Regression check.
+- Spec: B12, item 1.
+
 ---
 
 ## Order at a glance
@@ -612,6 +648,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T21 -> T22                            Phase 7: progress and speed
             -> T25 -> T26                            Phase 8: tests and docs
             -> T27                                   Phase 9: real provider checks
+            -> T28                                   Phase 10: who sees patient data
 ```
 
 We do them one by one, in this order, even where two could run side by side.

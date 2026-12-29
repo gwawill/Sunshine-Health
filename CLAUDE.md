@@ -170,6 +170,11 @@ If the two disagree, `spec/spec.md` wins.
 13. **Admin.** Approves doctors (as today). Sees the doctors' right/wrong marks.
     Only the admin changes the risk threshold. Sees the audit log,
     overdue reviews and open alerts.
+14. **Who sees patient data** (decided 2026-12-29). A doctor keeps their
+    own records (their bookings, chats and reviews). Newer data (trends,
+    check-ins, the current plan) is only for the patient's current doctor:
+    the one who approved the latest plan, has an open booking, or has a
+    summary to review. See `spec/spec.md` B12.
 
 There is **no on-call doctor**. The booked doctor gets alerts first.
 The admin is the backup.
@@ -178,6 +183,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows.
-- `spec/tasks.md` — the steps, T00 to T26 (T23 and T24 removed). Do them in order.
+- `spec/tasks.md` — the steps, T00 to T28 (T23 and T24 removed). Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.

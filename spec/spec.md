@@ -52,6 +52,8 @@ Change them only when the user agrees.
 - Emails and server logs never contain PHI.
   An email says "log in to see it", nothing more.
 - Every route checks the user's role. A user only sees their own data.
+  A doctor sees a patient's newer data only while they are the patient's
+  current doctor (B12, item 1).
 - Only our server reaches the database. Supabase's automatic public API
   is turned off, and every table has Row Level Security on as a second lock.
 
@@ -217,7 +219,8 @@ Acceptance:
 2. Given the patient was seen before,
    then the doctor also sees the current approved plan and the score trend.
 3. The doctor accepts or rejects the booking, as today.
-4. A doctor only sees their own patients' data.
+4. A doctor only sees their own patients' data. Who counts as the
+   patient's doctor: B12, item 1.
 
 ### Story 4 — Chat during the appointment (P1)
 
@@ -322,6 +325,8 @@ Acceptance:
 2. The doctor can refer the patient to another doctor by specialization.
    A `pending` booking is made with the new doctor. The patient confirms it.
 3. The new doctor sees the scores and the current plan.
+   When the new doctor approves a plan, the first doctor stops seeing
+   the patient's newer data (B12, item 1).
 4. Before the next visit, the patient redoes PHQ-9 and GAD-7
    if the last one is older than 14 days.
 
@@ -462,3 +467,29 @@ The user made these changes after T08:
    website. An expired license hides the doctor from booking.
    Many mental health providers are not doctors (psychologists,
    counselors, social workers), so the license type is a choice.
+
+## B12. Decisions (2026-12-29)
+
+1. **Who may see a patient's data** (planned as T28). HIPAA's "minimum
+   necessary" idea: a doctor sees only the health data they need for care.
+   Before this, any doctor with any booking with a patient saw that
+   patient's newer data forever, even after a hand-off or a rejection.
+   - A doctor always keeps their own records: the bookings they had, the
+     scores sent with each booking, the chats they held and the reviews
+     they wrote.
+   - **Newer data** is only for the patient's **current doctor**. Newer
+     data means: the score trend, the weekly check-ins (mood), the current
+     plan, the task ticks, and the progress page.
+   - The current doctor is any of these:
+     1. the doctor who approved the patient's latest plan;
+     2. a doctor with an open booking with the patient: `pending` or
+        `approved`, and not yet ended. A referral counts only after the
+        patient confirms it;
+     3. a doctor with a chat summary of the patient still waiting for
+        their review.
+   - So during a hand-off, both doctors see the newer data. When the new
+     doctor approves a plan, the first doctor stops seeing it, unless they
+     still have an open booking with the patient.
+   - A rejected, missed or finished booking alone gives no access to newer
+     data.
+   - The admin's access does not change.

@@ -759,7 +759,8 @@ Old routes keep their paths and answers.
 | `GET /care/plan` | patient | Current approved plan |
 | `POST /care/plan/tasks/:taskId/done` | patient | Tick a task for today |
 | `POST /care/checkins` | patient | Weekly check-in |
-| `GET /care/patients/:patientId/progress` | doctor who has a booking with them | Trends, moods, tasks |
+| `GET /care/patients/:patientId/progress` | the patient's current doctor (spec B12) | Trends, moods, tasks |
+| `GET /care/bookings/:id/plan` | doctor of the booking, if the patient's current doctor (spec B12) | The patient's current plan |
 | `POST /care/bookings/:id/follow-up` | doctor (own) | Book the next visit |
 | `POST /care/bookings/:id/referral` | doctor (own) | Refer to another doctor |
 | `POST /care/referrals/:bookingId/confirm` | patient | Confirm a referral |
