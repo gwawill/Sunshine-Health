@@ -85,6 +85,8 @@ const LoginPage = () => {
           title="A little more light, every day"
           text="Care from your doctor, a plan made for you, and a gentle check-in each week."
           photo={loginPhoto}
+          sun={{ left: "62%", top: "41%" }}
+          glowOnly
         />
       </div>
     </div>

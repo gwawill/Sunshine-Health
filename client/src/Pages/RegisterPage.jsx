@@ -82,7 +82,7 @@ const RegisterPage = () => {
           title="Start feeling lighter"
           text="Book a doctor, talk in a private chat, and follow a plan made for you."
           photo={registerPhoto}
-          sun={{ top: 250, right: 30 }}
+          sun={{ left: "74%", top: "45%", phoneLeft: "82%", phoneTop: "55%" }}
         />
       </div>
     </div>
