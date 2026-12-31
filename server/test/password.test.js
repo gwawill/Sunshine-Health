@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { passwordProblem, PASSWORD_RULE_MESSAGE } from "../lib/password.js";
+import { passwordProblem, PASSWORD_RULE_MESSAGE, hashPassword, passwordMatches } from "../lib/password.js";
 
 test("good passwords are accepted", () => {
   for (const pw of ["secret123", "Passw0rd!", "abcdefg1", "1234567a", "Lange Straße 9", "p@ss w0rd ✓ ok"]) {
@@ -34,4 +34,14 @@ test("missing or non-text passwords are refused", () => {
   for (const pw of [undefined, null, "", 12345678, ["abcd1234"], { pw: "abcd1234" }]) {
     assert.equal(passwordProblem(pw), "Please provide a password.", String(pw));
   }
+});
+
+// An account made with Google or Microsoft has no password (T36, spec B18).
+test("passwordMatches: right, wrong, and an account with no password", async () => {
+  const hash = await hashPassword("Strong123!");
+  assert.equal(await passwordMatches("Strong123!", hash), true);
+  assert.equal(await passwordMatches("Wrong123!", hash), false);
+  assert.equal(await passwordMatches("Strong123!", null), false);
+  assert.equal(await passwordMatches("Strong123!", ""), false);
+  assert.equal(await passwordMatches(undefined, hash), false);
 });

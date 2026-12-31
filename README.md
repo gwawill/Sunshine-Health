@@ -234,7 +234,10 @@ Without `SMTP_HOST`, emails fail but in-app alerts still work.
 | `PORT` | 8080 | The server's port. |
 | `NODE_ENV` | | `development` allows the AI without a BAA (fake data only). |
 | `DEV_MODE` | | Only shown in the start-up message. |
-| `FRONTEND_URL` | any | The website's address. Only this site may open the chat connection. |
+| `FRONTEND_URL` | `http://localhost:3000` | The website's address. Only this site may open the chat connection. Sign-in with Google or Microsoft returns here. |
+| `PUBLIC_API_URL` | `http://localhost:PORT` | The server's own public address, without `/api/v1`. Google and Microsoft send people back to it. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Turn on sign-in with Google. See below. |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | | Turn on sign-in with Microsoft. See below. |
 | `DIRECT_URL` | port 5432 | A different database address for migrations. |
 | `DATABASE_CA_CERT` | | Path to Supabase's SSL certificate, to check the database is real. |
 | `DATABASE_APP_NAME` | `sunshine-health` | The name shown in the database's connection list. |
@@ -246,6 +249,47 @@ Without `SMTP_HOST`, emails fail but in-app alerts still work.
 | `WORKER_PREFETCH` | 1 | How many jobs the worker takes at once. |
 | `QUEUE_PREFIX` | | A prefix for queue names, to keep test runs apart. |
 | `NPI_REGISTRY_URL` | `https://npiregistry.cms.hhs.gov/api/` | Where NPIs are checked. The tests use a fake one. |
+
+### Sign in with Google or Microsoft
+
+Optional. A provider is on only when both of its keys are set. Without
+them, the server still starts, and login with a password works as before.
+
+The return address below uses the local server. For a live server, use
+`PUBLIC_API_URL` in its place, and add that address too.
+
+**Google** (Gmail accounts)
+
+1. Open Google Cloud Console and make a project (or pick one).
+2. Go to Google Auth Platform (APIs & Services > OAuth consent screen).
+   Fill in the app name and support email. Audience: External.
+   Scopes: `openid`, `email` and `profile` only.
+3. Go to Clients > Create client. Type: Web application.
+4. Authorized redirect URI:
+   `http://localhost:8080/api/v1/auth/oauth/google/callback`
+5. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`.
+6. While the app is in "Testing", only the test users you add can sign in.
+
+**Microsoft** (Outlook, Hotmail, and work or school accounts)
+
+1. Open the Microsoft Entra admin center > App registrations >
+   New registration.
+2. Supported account types: "Accounts in any organizational directory and
+   personal Microsoft accounts".
+3. Redirect URI: platform Web,
+   `http://localhost:8080/api/v1/auth/oauth/microsoft/callback`
+4. Copy the Application (client) ID into `MICROSOFT_CLIENT_ID`.
+5. Certificates & secrets > New client secret. Copy its **Value** (not the
+   Secret ID) into `MICROSOFT_CLIENT_SECRET`. It expires: note the date.
+6. Token configuration > Add optional claim > ID: tick `email` and
+   `xms_edov`. Without `xms_edov`, work and school accounts are refused,
+   because we cannot tell that their email was checked. Personal
+   accounts work either way.
+
+The rules: only an email that Google or Microsoft checked is accepted. A
+new email becomes a patient with no password. A known email signs in to
+that account. The admin can never sign in this way (spec B18).
 
 ### Website (`client/.env`)
 

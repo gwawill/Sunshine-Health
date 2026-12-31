@@ -14,6 +14,12 @@ import {
   refreshToken,
 } from "../controllers/userController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import {
+  getOAuthProviders,
+  startOAuth,
+  oauthCallback,
+  exchangeOAuthCode,
+} from "../controllers/oauthController.js";
 
 //router obj
 const router = express.Router();
@@ -24,6 +30,12 @@ router.post("/register", register);
 
 //Login user
 router.post("/login", login);
+
+//Sign in with Google or Microsoft (T36, spec B18). No login needed.
+router.get("/oauth/providers", getOAuthProviders);
+router.get("/oauth/:provider/start", startOAuth);
+router.get("/oauth/:provider/callback", oauthCallback);
+router.post("/oauth/exchange", exchangeOAuthCode);
 
 //A new login token while the user is active (T30)
 router.post("/refresh-token", authMiddleware, refreshToken);

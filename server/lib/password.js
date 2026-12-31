@@ -39,3 +39,8 @@ export const passwordProblem = (password) => {
 const BCRYPT_ROUNDS = 10;
 export const hashPassword = async (password) =>
   bcrypt.hash(password, await bcrypt.genSalt(BCRYPT_ROUNDS));
+
+// Checks a password against the saved hash. An account made with Google
+// or Microsoft has no hash (spec B18): it never matches, and never crashes.
+export const passwordMatches = async (password, hash) =>
+  typeof password === "string" && typeof hash === "string" && hash.length > 0 && bcrypt.compare(password, hash);

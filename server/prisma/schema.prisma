@@ -20,7 +20,8 @@ model User {
   id            String            @id @default(uuid()) @db.Uuid
   name          String
   email         String            @unique
-  password      String
+  // Empty for an account made with Google or Microsoft (spec B18).
+  password      String?
   isDoctor      Boolean           @default(false)
   isAdmin       Boolean           @default(false)
   createdAt     DateTime          @default(now()) @db.Timestamptz
@@ -36,6 +37,8 @@ model User {
   alertsAcked   Alert[]           @relation("AlertAcknowledgedBy")
   alertSends    AlertSend[]
   checkIns      CheckIn[]
+  oauthAccounts OAuthAccount[]
+  loginCodes    LoginCode[]
 }
 
 // A doctor application and profile. One per user.
@@ -370,4 +373,35 @@ model Notification {
   createdAt   DateTime @default(now()) @db.Timestamptz
 
   @@index([userId, seen])
+}
+
+// Which Google or Microsoft account belongs to which user (spec B18,
+// design 5.12). One user can have both.
+model OAuthAccount {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // google / microsoft
+  provider  String
+  // The provider's fixed id for the person. Never the email.
+  subject   String
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([provider, subject])
+  @@index([userId])
+}
+
+// A one-time code that carries a Google or Microsoft sign-in from the
+// server to the website (design 8.7a). Lives 60 seconds, works once.
+model LoginCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  // SHA-256 of the code. The code itself is never saved.
+  codeHash  String    @unique
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  @@index([expiresAt])
 }

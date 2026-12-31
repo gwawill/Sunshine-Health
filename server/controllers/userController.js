@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import moment from "moment";
 import validator from "validator";
 import prisma from "../lib/db.js";
@@ -8,7 +7,7 @@ import {
   legacyBooking,
 } from "../lib/legacyShape.js";
 import { windowFromForm, InvalidTimeError } from "../lib/appointmentTime.js";
-import { passwordProblem, hashPassword } from "../lib/password.js";
+import { passwordProblem, hashPassword, passwordMatches } from "../lib/password.js";
 import { NOTIFICATION_PATHS } from "../lib/notificationPaths.js";
 import { needsQuestions } from "../lib/nextVisit.js";
 import cache, { DOCTOR_KEYS, clearDoctorCache } from "../lib/cache.js";
@@ -181,8 +180,9 @@ export const login = async (req, res, next) => {
       });
     }
 
-    //Password match
-    const comparePassword = await bcrypt.compare(password, getUser.password);
+    //Password match. An account made with Google or Microsoft has no
+    //password (spec B18): it gets the same answer as a wrong one.
+    const comparePassword = await passwordMatches(password, getUser.password);
     if (!comparePassword) {
       return res.status(400).json({
         message: "Incorrect Password, Please check again...",

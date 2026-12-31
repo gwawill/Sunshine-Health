@@ -773,7 +773,14 @@ Any failure sends the person to `FRONTEND_URL/login?oauth=failed` with a
 short reason (`cancelled`, `email-not-checked`, `admin`, `error`). Never
 a token or a provider message.
 
-Audit: `user.oauth_login` with the provider and `ok` or the reason.
+Audit: `user.oauth_register` (a new account) or `user.oauth_login`, with
+the provider. A failed sign-in: `user.oauth_login` by `system`, outcome
+`error`. Never a token, a reason text from the provider, or the email.
+
+A password login to an account with no password gets the normal "wrong
+password" answer. If the admin seed (`npm run db:seed`) finds such an
+account at `ADMIN_EMAIL`, it sets `ADMIN_PASSWORD` as its password,
+because the admin logs in with a password only.
 
 ### 8.8 No live events (spec B10)
 
@@ -815,6 +822,7 @@ Old routes keep their paths and answers.
 
 | Method and path | What |
 | --- | --- |
+| `GET /auth/oauth/providers` | Which providers are turned on, so the website shows only those buttons |
 | `GET /auth/oauth/:provider/start` | `provider` is `google` or `microsoft`. Sends the person to the provider |
 | `GET /auth/oauth/:provider/callback` | The provider's return page. Sends the person to the website with a one-time code |
 | `POST /auth/oauth/exchange` | Body `{ code }`. Gives the normal login token. A used or old code fails |

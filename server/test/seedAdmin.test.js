@@ -47,3 +47,20 @@ test("the password never appears in any message", () => {
   }
   assert.ok(!planAdminSeed({ ...ENV, ADMIN_PASSWORD: "weakpass" }, null).message.includes("weakpass"));
 });
+
+// ---- An account made with Google or Microsoft has no password (T36, spec B18) ----
+test("account with no password: promote and set ADMIN_PASSWORD", () => {
+  const plan = planAdminSeed(ENV, { isAdmin: false, hasPassword: false });
+  assert.equal(plan.action, "promote");
+  assert.equal(plan.setPassword, true);
+});
+
+test("account with no password and no ADMIN_PASSWORD: stop with a clear message", () => {
+  const plan = planAdminSeed({ ADMIN_EMAIL: ENV.ADMIN_EMAIL }, { isAdmin: false, hasPassword: false });
+  assert.equal(plan.action, "error");
+  assert.match(plan.message, /ADMIN_PASSWORD/);
+});
+
+test("account with no password and a weak ADMIN_PASSWORD: refused", () => {
+  assert.equal(planAdminSeed({ ...ENV, ADMIN_PASSWORD: "abc" }, { isAdmin: false, hasPassword: false }).action, "error");
+});

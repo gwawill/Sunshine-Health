@@ -10,6 +10,10 @@
 //   - no ADMIN_EMAIL           -> skip
 //   - no account yet           -> create it as admin
 //   - account exists, not admin -> make it admin (password not touched)
+//   - account exists with no password (made with Google or Microsoft)
+//                               -> make it admin and set ADMIN_PASSWORD,
+//                                  because the admin can only log in with
+//                                  a password (spec B18)
 //   - account is already admin -> nothing
 // Safe to run again and again.
 
@@ -17,7 +21,7 @@ import validator from "validator";
 import { passwordProblem } from "./password.js";
 
 // Pure: decides what to do. No database, so it is easy to test.
-// existingUser is { isAdmin } or null.
+// existingUser is { isAdmin, hasPassword } or null.
 export const planAdminSeed = (env, existingUser) => {
   const email = (env.ADMIN_EMAIL ?? "").trim();
   if (!email) {
@@ -29,11 +33,29 @@ export const planAdminSeed = (env, existingUser) => {
   if (existingUser?.isAdmin) {
     return { action: "none", email, message: `${email} is already an admin. Nothing changed.` };
   }
-  if (existingUser) {
+  const password = env.ADMIN_PASSWORD;
+  if (existingUser && existingUser.hasPassword !== false) {
     return { action: "promote", email, message: `${email} existed and is now an admin. Password not changed.` };
   }
+  if (existingUser) {
+    if (!password) {
+      return {
+        action: "error",
+        message: `${email} has no password (made with Google or Microsoft). Set ADMIN_PASSWORD in .env: the admin logs in with a password only.`,
+      };
+    }
+    const problem = passwordProblem(password);
+    if (problem) {
+      return { action: "error", message: `ADMIN_PASSWORD: ${problem}` };
+    }
+    return {
+      action: "promote",
+      setPassword: true,
+      email,
+      message: `${email} existed and is now an admin, with ADMIN_PASSWORD as its password.`,
+    };
+  }
 
-  const password = env.ADMIN_PASSWORD;
   if (!password) {
     return {
       action: "error",

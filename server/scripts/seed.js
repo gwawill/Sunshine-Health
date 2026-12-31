@@ -12,10 +12,13 @@ import { planAdminSeed } from "../lib/seedAdmin.js";
 
 const email = (process.env.ADMIN_EMAIL ?? "").trim();
 const existing = email
-  ? await prisma.user.findUnique({ where: { email }, select: { id: true, isAdmin: true } })
+  ? await prisma.user.findUnique({ where: { email }, select: { id: true, isAdmin: true, password: true } })
   : null;
 
-const plan = planAdminSeed(process.env, existing);
+const plan = planAdminSeed(
+  process.env,
+  existing && { isAdmin: existing.isAdmin, hasPassword: Boolean(existing.password) }
+);
 let code = 0;
 
 if (plan.action === "create") {
@@ -30,7 +33,10 @@ if (plan.action === "create") {
   });
   await writeAudit({ actorRole: "system", action: "user.create_admin", targetType: "User", targetId: user.id });
 } else if (plan.action === "promote") {
-  await prisma.user.update({ where: { id: existing.id }, data: { isAdmin: true } });
+  const data = plan.setPassword
+    ? { isAdmin: true, password: await hashPassword(process.env.ADMIN_PASSWORD) }
+    : { isAdmin: true };
+  await prisma.user.update({ where: { id: existing.id }, data });
   await writeAudit({ actorRole: "system", action: "user.grant_admin", targetType: "User", targetId: existing.id });
 } else if (plan.action === "error") {
   code = 1;
