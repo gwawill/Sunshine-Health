@@ -1,7 +1,7 @@
 # Tasks — AI-assisted mental health care
 
 Status: Approved by the user on 2026-12-26
-Date: 2026-12-26. Updated 2026-12-29 (landing page): new Phase 12 (T31 and T32, public landing page and its redesign). Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
+Date: 2026-12-26. Updated 2026-12-31: new Phase 15 (T35 to T37, sign in with Google or Microsoft). Updated 2026-12-29 (landing page): new Phase 12 (T31 and T32, public landing page and its redesign). Updated 2026-12-29 (later): new Phase 11 (T29 and T30, HIPAA safeguards). Updated 2026-12-29: new Phase 10 (T28, a doctor sees patient data only from their time of care). Updated 2026-12-28: new Phase 9 (T27, NPI and license check). Updated 2026-12-27: MongoDB replaced by PostgreSQL on Supabase (new task T02). TypeScript dropped: all new code is JavaScript (old T06 removed). Later the same day: no alert at booking, no live notifications, RabbitMQ moved to Phase 4; Phase 3 onward re-ordered.
 Other files: `spec.md` (what and why), `design.md` (how)
 
 This list replaces the old 15-step plan.
@@ -809,6 +809,61 @@ waiting referral counts as the open next visit (spec B17).
   - Lint. Regression check.
 - Spec: Story 9. FR-022. B17.
 
+## Phase 15 — Sign in with Google or Microsoft (added 2026-12-31)
+
+Patients can sign in with their Gmail or Outlook account instead of a
+password. Our own server does it, not Supabase (spec B18).
+
+### T35 — Plan the sign-in with Google or Microsoft
+
+- Needs: T34
+- Do: write the plan into `spec.md` (Story 14, FR-025, B18),
+  `design.md` (5.12, 8.7a, 9.1a, screens, settings), this file and
+  `CLAUDE.md`. No code.
+- Check: the three files agree.
+- Spec: Story 14. FR-025. B18.
+
+### T36 — Server: sign in with Google or Microsoft
+
+- Needs: T35
+- Do:
+  - Database: `User.password` becomes optional. New tables
+    `OAuthAccount` and `LoginCode` (design 5.12). One migration.
+  - Password login: an account with no password gets the normal
+    "wrong password" answer, never a crash.
+  - `lib/oauth.js` with `openid-client`: start, callback and exchange
+    (design 8.7a). PKCE, `state` and `nonce` in a signed httpOnly cookie.
+  - Routes `/auth/oauth/...` (design 9.1a). Audit `user.oauth_login`.
+  - A provider with no keys in `.env` is turned off: its start route
+    says so, and the server still starts.
+  - `.env.example` and README: the new keys, and how to register the app
+    in Google Cloud Console and Microsoft Entra.
+- Check:
+  - Server unit tests, with a fake provider (no real Google or
+    Microsoft call): a new email makes a patient; a known email links to
+    that account; an unchecked email is refused; the admin is refused;
+    a bad `state` is refused; a login code works once, and not after
+    60 seconds; a password login to an account with no password fails.
+  - Lint. Regression check.
+- Spec: Story 14. FR-025. B18.
+
+### T37 — Website: Google and Microsoft buttons
+
+- Needs: T36
+- Do:
+  - `OAuthButtons` on Login and Register, under the form, in the
+    Sunshine style.
+  - Route `/oauth/done`: posts the code, saves the token like a password
+    login, and goes to the home page.
+  - `/login?oauth=failed`: a short, plain message for each reason.
+  - A button for a provider that is turned off does not show.
+- Check:
+  - Screenshots of Login and Register, laptop and phone.
+  - A real sign-in with a test Gmail and a test Outlook account (the
+    user does this, with their own keys).
+  - Lint. Build. Regression check.
+- Spec: Story 14. FR-025. B18.
+
 ---
 
 ## Order at a glance
@@ -828,6 +883,7 @@ T00 -> T01 -> T02 -> T03 -> T04 -> T05
             -> T31 -> T32                            Phase 12: public landing page
             -> T33                                   Phase 13: patient picks the referral time
             -> T34                                   Phase 14: a referral that waits too long
+            -> T35 -> T36 -> T37                     Phase 15: sign in with Google or Microsoft
 ```
 
 We do them one by one, in this order, even where two could run side by side.

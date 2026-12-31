@@ -365,6 +365,22 @@ Acceptance:
 1. Cypress covers: booking with assessment, chat and finish, AI summary,
    doctor review, patient plan view, high-risk alert.
 
+### Story 14 — Sign in with Google or Microsoft (P3)
+
+A person can sign in with their Google (Gmail) or Microsoft (Outlook)
+account instead of a password (decision B18).
+
+Acceptance:
+
+1. Login and Register show "Continue with Google" and
+   "Continue with Microsoft". Email and password login still works.
+2. A new email creates a patient account with no password.
+3. A known email signs in to that account, but only when Google or
+   Microsoft says the email was checked.
+4. The admin cannot sign in this way.
+5. After sign-in, the person has the same login token, roles and
+   15-minute auto logout as a password login.
+
 ---
 
 ## B6. Functional requirements
@@ -395,6 +411,8 @@ Acceptance:
   On a referral, the patient picks the time (B16).
 - **FR-023** Admin sets the risk threshold. Changes are logged.
 - **FR-024** All current features keep working (rule A1).
+- **FR-025** Sign in with Google or Microsoft. Accept only a checked
+  email. Never for the admin. Our own server does it, not Supabase.
 
 ## B7. Success measures
 
@@ -615,3 +633,33 @@ and the first doctor cannot book a follow-up. Planned as T34.
    can book a follow-up or refer again.
 4. **Nothing else changes.** Once the patient picks a time, the referral
    is a normal pending booking (B16).
+
+## B18. Decisions (2026-12-31, sign in with Google or Microsoft)
+
+Typing a new password is one more reason to give up at sign-up. Most
+patients already have a Gmail or Outlook account. Planned as T36 and T37.
+
+1. **Two providers.** Google (Gmail) and Microsoft (Outlook, Hotmail and
+   work or school accounts). This uses OAuth: the person signs in on
+   Google's or Microsoft's own page, and we only get their name and email.
+2. **Our own server does it.** Not Supabase login (rule: Supabase is only
+   the database). After sign-in the server gives our normal login token,
+   so roles, ownership checks and the auto logout (B13) do not change.
+3. **Passwords stay.** Email and password login and register work as
+   today. An account made with Google or Microsoft has no password.
+4. **Only a checked email.** We use the email only when Google or
+   Microsoft says they checked it. Otherwise sign-in is refused. This
+   stops someone from taking over an account with a fake email.
+5. **Who gets in.**
+   - A new email: a new patient account. Doctors still apply from inside
+     the app, as today.
+   - A known email: signs in to that account, patient or doctor. The
+     Google or Microsoft account is remembered for next time.
+   - The admin: refused. The admin uses the password only, because that
+     account controls everything.
+6. **Privacy.** Google and Microsoft only learn that the person signed
+   in to our app. No health data goes to them. Every sign-in is written
+   to the audit log, with the provider. Never a token.
+7. **Not now.** Apple sign-in, linking or unlinking accounts from a
+   settings page, and setting a password later for an account that has
+   none.

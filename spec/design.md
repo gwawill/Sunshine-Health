@@ -137,6 +137,7 @@ client/cypress/              browser tests (last step)
 | server | `zod` | Check the LLM's JSON answer |
 | server | `nodemailer` | Email alerts |
 | server (dev) | `autocannon` | Measure speed (p95) |
+| server | `openid-client` | Sign in with Google or Microsoft (T36, spec B18) |
 | client | `socket.io-client` | Live chat (only the chat) |
 | client (dev) | `cypress` | Browser tests, last step |
 
@@ -457,6 +458,35 @@ One row only (`id = 1`, kept by a check rule).
 
 ---
 
+### 5.12 Sign in with Google or Microsoft (new, spec B18)
+
+`User.password` becomes optional. It is empty for an account made with
+Google or Microsoft. A password login to such an account fails with the
+normal "wrong password" answer.
+
+**OAuthAccount** — which outside account belongs to which user.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| userId | uuid → User | One user can have both providers |
+| provider | text | `google` / `microsoft` |
+| subject | text | The provider's fixed id for the person (`sub`, or `oid` + `tid` for Microsoft) |
+| createdAt | timestamptz | |
+
+Unique: `provider` + `subject`.
+
+**LoginCode** — a one-time code that carries the person from the
+server's return page to the website. It lives 60 seconds and works once.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | uuid | |
+| codeHash | text, unique | SHA-256 of the code. The code itself is never saved |
+| userId | uuid → User | |
+| expiresAt | timestamptz | 60 seconds after it is made |
+| usedAt | timestamptz | Set when it is used |
+
 ## 6. Status of an appointment
 
 ```mermaid
@@ -712,6 +742,39 @@ All timers are in PostgreSQL, so a restart loses nothing.
 | `checkInPrompts` | Monday, 09:00 | Ask patients with a current plan for their weekly check-in |
 | `disengagement` | Monday, 10:00 | Two missed weeks in a row → `disengaged` alert to the doctor |
 
+### 8.7a Sign in with Google or Microsoft (`lib/oauth.js`, spec B18)
+
+We use the OAuth "authorization code" flow with PKCE (a one-time secret
+that proves the return trip comes from the same sign-in). Library:
+`openid-client`. It finds each provider's settings and checks the ID
+token (the signed answer that says who the person is).
+
+1. The website links to `GET /api/v1/auth/oauth/:provider/start`.
+2. The server makes `state`, `nonce` and the PKCE secret. It keeps them
+   in a short, signed, httpOnly cookie (10 minutes), and sends the person
+   to Google or Microsoft.
+3. The provider sends the person back to
+   `GET /api/v1/auth/oauth/:provider/callback?code=...&state=...`.
+4. The server checks `state`, trades the code for an ID token, and
+   checks the token and `nonce`.
+5. It reads the email, only if it was checked:
+   - Google: `email_verified` is true.
+   - Microsoft: a personal account (Outlook, Hotmail), or a work account
+     whose `xms_edov` claim is true (the company owns the email domain).
+6. It finds the user: first by `OAuthAccount`, then by email.
+   No user: a new patient, with no password. Admin: refused.
+   A new link is saved in `OAuthAccount`.
+7. It saves a `LoginCode` and sends the person to
+   `FRONTEND_URL/oauth/done?code=...`.
+8. The website posts the code to `POST /api/v1/auth/oauth/exchange` and
+   gets the normal login token, as after a password login.
+
+Any failure sends the person to `FRONTEND_URL/login?oauth=failed` with a
+short reason (`cancelled`, `email-not-checked`, `admin`, `error`). Never
+a token or a provider message.
+
+Audit: `user.oauth_login` with the provider and `ok` or the reason.
+
 ### 8.8 No live events (spec B10)
 
 Notifications and alerts are saved in the database and show when a page
@@ -747,6 +810,14 @@ Old routes keep their paths and answers.
 | `POST /doctor/updateAppointmentStatus` | Doctor only, own bookings only |
 | `GET /doctor/doctor-appointments` | Each booking also carries `assessment`: the check-in summary (totals, labels, self-harm answer, risk flag), or null. Never the raw answers. Saves one call per row (T08). |
 | `GET /health` (new, no login) | Says if the database and RabbitMQ are reachable |
+
+### 9.1a Sign-in routes (`/auth/oauth`, spec B18, no login needed)
+
+| Method and path | What |
+| --- | --- |
+| `GET /auth/oauth/:provider/start` | `provider` is `google` or `microsoft`. Sends the person to the provider |
+| `GET /auth/oauth/:provider/callback` | The provider's return page. Sends the person to the website with a one-time code |
+| `POST /auth/oauth/exchange` | Body `{ code }`. Gives the normal login token. A used or old code fails |
 
 ### 9.2 New care routes (`/care`)
 
@@ -820,6 +891,8 @@ New pages go in `client/src/Pages/`. Shared parts go in
 | `CheckInForm` | patient | Inside `MyPlan` |
 | `PatientProgress` | doctor | New route `/doctor/patients/:patientId` |
 | `SafetyDashboard` | admin | New route `/admin/safety` |
+| `OAuthButtons` | everyone | "Continue with Google" and "Continue with Microsoft", on Login and Register |
+| `OAuthDone` | everyone | New route `/oauth/done`: trades the one-time code for the login token |
 
 New menu items go into the existing menus in `Layout.jsx`.
 Chat connection: `client/src/lib/socket.js` opens a Socket.IO connection
@@ -865,6 +938,9 @@ DATA_ENCRYPTION_KEY
 LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BAA_SIGNED
 SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
 APPOINTMENT_MINUTES=60
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET            (optional, spec B18)
+MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET      (optional, spec B18)
+PUBLIC_API_URL   (the server's own address, for the providers' return page)
 ```
 
 `config/env.js` checks the keys each process needs.

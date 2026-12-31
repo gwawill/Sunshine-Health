@@ -186,6 +186,10 @@ If the two disagree, `spec/spec.md` wins.
     compliant") shows only with `REACT_APP_DEMO_CONTENT=true`, and must be
     removed before launch. See `spec/spec.md` B14. Redesigned with app
     screens and pricing (demo) in T32, see B15.
+17. **Sign in with Google or Microsoft** (decided 2026-12-31). Our own
+    server does it, not Supabase. Passwords still work. Only an email
+    that Google or Microsoft checked is accepted. A new email becomes a
+    patient. The admin always uses the password. See `spec/spec.md` B18.
 
 There is **no on-call doctor**. The booked doctor gets alerts first.
 The admin is the backup.
@@ -194,6 +198,6 @@ The admin is the backup.
 
 - `spec/spec.md` — what and why: rules, user stories, decisions.
 - `spec/design.md` — how: processes, data model, API, flows.
-- `spec/tasks.md` — the steps, T00 to T34 (T23 and T24 removed). Do them in order.
+- `spec/tasks.md` — the steps, T00 to T37 (T23 and T24 removed). Do them in order.
 
 The old 15-step plan is replaced by `spec/tasks.md`.
