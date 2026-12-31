@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { Alert, Form, Input, Button } from "antd";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { saveSession, takeLogoutMessage } from "../lib/session";
 import { AFTER_LOGIN_KEY } from "./landing/LandingPage";
 import SunLogo from "../components/theme/SunLogo";
 import SunPanel from "../components/theme/SunPanel";
+import OAuthButtons from "../components/auth/OAuthButtons";
+import { readOAuthFailure } from "../utils/oauth";
 import loginPhoto from "../Assets/photos/login.jpg";
 import toast from "react-hot-toast";
 import { loginUser } from "../api/api";
@@ -16,6 +18,8 @@ const LoginPage = () => {
   const dispatch = useDispatch();
   // Why the user was logged out, if they were (T30). Read once.
   const [logoutMessage] = useState(takeLogoutMessage);
+  // Why a Google or Microsoft sign-in failed, if it did (T37).
+  const oauthFailure = readOAuthFailure(useLocation().search);
 
   //Form submit (Login)
   const onFinish = async (values) => {
@@ -53,6 +57,7 @@ const LoginPage = () => {
           <h1>Welcome back</h1>
           <p>Log in to see your plan and your next visit.</p>
           {logoutMessage && <Alert type="info" showIcon style={{ marginBottom: 16 }} message={logoutMessage} />}
+          {oauthFailure && <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={oauthFailure} />}
           <Form name="login-form" onFinish={onFinish} layout="vertical" requiredMark={false}>
             <Form.Item
               label="Email"
@@ -73,6 +78,7 @@ const LoginPage = () => {
               </Button>
             </Form.Item>
           </Form>
+          <OAuthButtons />
           <p className="text-center" style={{ color: "var(--sh-muted)", margin: 0 }}>
             New here?{" "}
             <Link to="/register" className="fw-bold">

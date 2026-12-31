@@ -26,6 +26,9 @@ The full rules are in [`spec/spec.md`](spec/spec.md). The design is in
 
 ### For patients
 
+- Sign up and log in with an email and password, or with a Google (Gmail)
+  or Microsoft (Outlook) account. The buttons show only when their keys
+  are set (see "Sign in with Google or Microsoft" below).
 - Book a visit with an approved doctor.
 - Answer two short questionnaires when booking: PHQ-9 (mood) and GAD-7
   (worry). The answers count for 14 days.

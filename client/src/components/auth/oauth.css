@@ -1,0 +1,26 @@
+/* Google and Microsoft sign-in buttons (OAuthButtons.jsx).
+   Colours and fonts follow each company's button rules (light theme). */
+
+.sh-oauth { display: flex; flex-direction: column; gap: 10px; margin: 2px 0 18px; }
+
+/* "or" with a thin line on each side */
+.sh-oauth-or { display: flex; align-items: center; gap: 12px; color: var(--sh-muted); font-size: 14px; margin-bottom: 4px; }
+.sh-oauth-or::before, .sh-oauth-or::after { content: ""; flex: 1; height: 1px; background: var(--sh-line); }
+
+.sh-oauth-btn {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  height: 40px; padding: 0 16px; border-radius: 99px;
+  background: #fff; text-decoration: none !important;
+  transition: background-color .15s, box-shadow .15s;
+}
+.sh-oauth-btn:hover { box-shadow: 0 1px 3px rgba(60, 64, 67, .3); }
+.sh-oauth-btn:focus-visible { outline: 3px solid var(--sh-main); outline-offset: 2px; }
+.sh-oauth-btn svg { flex: none; }
+
+/* Google: #747775 border, #1F1F1F text, Roboto Medium 14px */
+.sh-oauth-google { border: 1px solid #747775; color: #1f1f1f !important; font: 500 14px/20px Roboto, Arial, sans-serif; }
+.sh-oauth-google:hover { background: #f8f8f8; }
+
+/* Microsoft: #8C8C8C border, #5E5E5E text, Segoe UI Semibold 15px */
+.sh-oauth-microsoft { border: 1px solid #8c8c8c; color: #5e5e5e !important; font: 600 15px/20px "Segoe UI", system-ui, sans-serif; }
+.sh-oauth-microsoft:hover { background: #f8f8f8; }

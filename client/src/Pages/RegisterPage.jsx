@@ -3,6 +3,7 @@ import { Form, Input, Button } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import SunLogo from "../components/theme/SunLogo";
 import SunPanel from "../components/theme/SunPanel";
+import OAuthButtons from "../components/auth/OAuthButtons";
 import registerPhoto from "../Assets/photos/register.jpg";
 import { registerUser } from "../api/api";
 import toast from "react-hot-toast";
@@ -70,6 +71,7 @@ const RegisterPage = () => {
               </Button>
             </Form.Item>
           </Form>
+          <OAuthButtons />
           <p className="text-center" style={{ color: "var(--sh-muted)", margin: 0 }}>
             Already have an account?{" "}
             <Link to="/login" className="fw-bold">

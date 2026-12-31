@@ -24,6 +24,7 @@ import ReviewPage from "./Pages/doctor/ReviewPage";
 import PatientProgress from "./Pages/doctor/PatientProgress";
 import AlertList from "./Pages/AlertList";
 import MyPlan from "./Pages/MyPlan";
+import OAuthDone from "./Pages/OAuthDone";
 
 function App() {
   return (
@@ -180,6 +181,8 @@ function App() {
             </PublicRoute>
           }
         />
+        {/* Back from Google or Microsoft (T37, spec B18) */}
+        <Route path="/oauth/done" element={<OAuthDone />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>
